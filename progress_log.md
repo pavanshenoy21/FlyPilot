@@ -395,10 +395,24 @@ The input is spread across many neurons; no small group dominates (the strongest
 
 - Secondary (shuffles at the real circuit's frozen gains): side 48% ± 16 (real beats 100%, p = 0.048); warning 171 ± 2 ms (167-175; real beats 100%, p = 0.048).
 - 20 shuffles is the smallest p possible = 1/21 = 0.048. More shuffles would allow a smaller p.
-- As expected beforehand, the wiring matters most for the dodge side: the shuffles are at chance. Unexpected: the real wiring also warns about 15 ms earlier on average. One shuffle (seed 7) matched it at 189 ms after tuning, so the timing result does not reach p < 0.05 in the main analysis.
+- As expected beforehand, the wiring matters most for the dodge side: the shuffles are at chance. Unexpected: the real wiring also warns about 15 ms earlier on average. One shuffle (seed 7) is level with it after tuning (0.15 ms ahead; corrected 15 Nov from "matched"), so the timing result does not reach p < 0.05 in the main analysis.
 - Gains chosen: 15 shuffles got the same gain as the real circuit (5.62), 5 got 6.81. The symmetry rule fired for 13 of 20 (the real circuit's also fired).
 - Caveat: synthetic stimuli only; detection is at ceiling for every circuit, so only side and timing can separate them here.
 
 **Checks:** shuffle tests 29 passed; ruff clean.
 
 **Next:** 7.3, histogram figure of the shuffled results with the real circuit marked.
+
+## 2026-11-15 — Phase 7, sub-stage 7.3 (shuffle histogram figure, report corrections)
+
+**Done**
+- `fly/shuffle_figure.py` draws `notebooks/figures/shuffle_histogram.png` from the saved logs only (no circuit run): two panels (dodge side, warning time), the 20 shuffles as grey bars, the real circuit as a blue line, chance marked at 50%, "beats N of 20 (p)" in each title. `tests/test_shuffle_figure.py` (1 smoke test, writes to a temporary folder).
+- `docs/11_shuffle_control_report.md`: figure added, and three corrections from a review of the 7.2 results:
+  1. **Warning time in the main analysis mostly follows the chosen gain.** The 5 shuffles tuned to gain 6.81 are exactly those at 180-189 ms; the 15 at 5.62 are at 166-175 ms. The equal-gain comparison (all 20 slower by 14-22 ms) is the cleaner timing test.
+  2. **The left/right split is a weak lever on shuffled wiring.** 7 of the 13 split shuffles were still outside 40-60% on the re-check; 4 chose a grid-edge value. Spot check on seed 0 (40 centred looms): trigger times change on 39/40 trials, but right-first moves only from 10% to 17.5% across the whole grid. Not a bug: in a shuffle each giant fiber pools both eyes. The "own best shot" wording was softened; the side result is unaffected (the frozen-gain run agrees).
+  3. Seed 7 is "level with" the real circuit (0.15 ms ahead), not "matches".
+  Also noted: the single-gain symmetry and split-tuning runs of 7.2 were not saved to disk.
+
+**Checks:** whole suite 141 passed; ruff clean.
+
+**Next:** 7.4, the Phase II "what we've built so far" summary.

@@ -108,6 +108,7 @@ Format: date · decision · reason · who decided.
 
 29. **Shuffles get the real circuit's tuning procedure, not its tuned numbers (Phase 7.2).** Each of the 20 shuffled circuits is calibrated exactly as the real one was: input gain by the same rule on the same calibration seeds and grid; symmetry check on seeds 3000-3039; per-side split only if that check fires (same grid, seeds and rule); then the held-out set. Secondary report: every shuffle on the held-out set at the real circuit's frozen gains. Metrics, ranking (ties half) and a one-sided permutation p-value written into `configs/prereg.yaml` (shuffle.synthetic_check) before any shuffled circuit was run, together with the stated expectation (side accuracy should drop, timing may not). Pipeline smoke-tested on wiring seed 99, outside the pre-registered set.
     *Decided by:* Pavan ("Each shuffle gets the same tuning procedure", 2026-11-09), on Claude's recommendation.
+    *Note (2026-11-15, after the run):* the per-side split turned out to be a weak lever on shuffled wiring (each giant fiber pools both eyes), so 7 of 13 split shuffles stayed unbalanced, and the main-analysis warning times mostly follow the chosen gain. No change to the procedure; both points are reported in `docs/11_shuffle_control_report.md`, with the equal-gain run as the cleaner timing comparison.
 
 ## Still open from earlier planning (see `06_open_items.md`)
 
