@@ -1,0 +1,40 @@
+{
+  "generator_version": "episodes-1",
+  "natural_share_of_approaching": {
+    "off_centre": 0.51,
+    "between": 0.319,
+    "head_on": 0.171
+  },
+  "off_centre": {
+    "n": 500,
+    "path_side_left": 253,
+    "image_side_start_differs_from_path_side": 235,
+    "share_where_object_centre_is_on_the_hit_side_at_ttc": {
+      "1000_ms": 0.57,
+      "500_ms": 0.612,
+      "300_ms": 0.688,
+      "200_ms": 0.748,
+      "100_ms": 0.846
+    },
+    "mean_radius_m": 0.25,
+    "mean_speed_mps": 2.692,
+    "mean_abs_path_azimuth_deg": 12.4,
+    "median_frames": 67
+  },
+  "head_on": {
+    "n": 500,
+    "path_side_left": 236,
+    "image_side_start_differs_from_path_side": 249,
+    "share_where_object_centre_is_on_the_hit_side_at_ttc": {
+      "1000_ms": 0.506,
+      "500_ms": 0.512,
+      "300_ms": 0.516,
+      "200_ms": 0.522,
+      "100_ms": 0.538
+    },
+    "mean_radius_m": 0.252,
+    "mean_speed_mps": 2.677,
+    "mean_abs_path_azimuth_deg": 12.81,
+    "median_frames": 67
+  }
+}

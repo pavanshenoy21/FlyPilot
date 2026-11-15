@@ -182,15 +182,19 @@ episodes:                  # locked: decision 19
   field_of_view:
     max_start_bearing_deg: 27              # start position redrawn until |azimuth| and |elevation| <= 27 (view is +-30)
   floor_clearance_m: 0.05                 # sphere bottom stays this far above the floor for the whole path (redrawn otherwise)
-  threat_side: "OPEN - decide in 8.2 before any model runs. Stored per episode as image_side_start (first-frame azimuth)
-    and path_side (side of the drone the path hits); they disagree on about half of approaching episodes (8.1 check)"
+  threat_side: path_side                 # PROPOSED, awaiting Pavan (decisions_log 32): the side of the drone the object hits; correct dodge = the other way
+  threat_side_note: image_side_start is also stored; it disagrees with path_side on about half of approaching episodes (8.1 check)
+  subsets:                               # PROPOSED with threat_side; approaching only; by where the path hits the drone, relative to (object radius + drone radius)
+    measure: abs(lateral_offset_m) / (radius_m + drone_radius_m)   # lateral offset of the path's closest point, + = left
+    off_centre_min_fraction: 0.3         # main test set: a correct side exists (dodge away from path_side)
+    head_on_max_fraction: 0.1            # head-on subset, reported separately: either side counts as correct
+    between: episodes with fraction in (0.1, 0.3) are in neither scored set
+    generated_by: plan_episode(kind, seed, subset=...) redraws until the episode is in that class (own random stream)
   off_centre_main_set: true
   head_on_subset:                        # locked: decision 6
     reported_separately: true
     either_side_counts_as_correct: true
-  angle_thresholds:
-    off_centre_min_deg: tbd              # tbd: set in Phase 8
-    head_on_max_deg: tbd                 # tbd: set in Phase 8
+  angle_thresholds: replaced by subsets (8.2) - the split is by where the object hits, not by the angle it comes from
   disjoint_seed_sets:
     fly_calibration: {count: 30, seeds: tbd}
     cnn_training_pool: {sizes: [10, 30, 100, 300, 1000], seeds: tbd}

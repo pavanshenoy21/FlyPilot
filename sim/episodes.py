@@ -22,7 +22,8 @@ radius DRONE_RADIUS_M around the camera. TTC(t) = the exact first time this happ
 Coordinates: world frame of the simulator. The drone sits at DRONE_POS facing +x; +y is the
 LEFT of the image, +z is up.
 
-Side labels (the rule for scoring the dodge is NOT fixed yet; decided in 8.2 before any model runs):
+Side labels (scoring rule PROPOSED in 8.2, awaiting Pavan, decisions_log 32: correct dodge = away
+from path_side):
   image_side_start  where the object first appears (sign of the first frame's azimuth)
   path_side         the side of the drone the path's line passes (its lateral offset at closest
                     approach): for approaching, the side of the drone it hits; a sidestep away from
@@ -69,6 +70,8 @@ def ranges(path: Path = PREREG) -> dict:
         "miss_margin_m": tuple(cfg["passing"]["miss_margin_m"]),
         "pass_after_s": float(cfg["passing"]["frames_after_closest_approach_s"]),
         "max_start_bearing_deg": float(cfg["field_of_view"]["max_start_bearing_deg"]),
+        "off_centre_min_fraction": float(cfg["subsets"]["off_centre_min_fraction"]),
+        "head_on_max_fraction": float(cfg["subsets"]["head_on_max_fraction"]),
         "floor_clearance_m": float(cfg["floor_clearance_m"]),
     }
 
@@ -153,14 +156,56 @@ def _perp(u: np.ndarray, angle: float) -> np.ndarray:
     return np.cos(angle) * left + np.sin(angle) * up
 
 
-def plan_episode(kind: str, seed: int, cfg: dict | None = None) -> EpisodePlan:
-    """Draw one episode's parameters and its exact path. Redraws until the start is in view."""
+SUBSETS = ("off_centre", "head_on")
+
+
+def _subset(lateral_fraction: float, cfg: dict) -> str:
+    f = abs(lateral_fraction)
+    if f >= cfg["off_centre_min_fraction"]:
+        return "off_centre"
+    if f <= cfg["head_on_max_fraction"]:
+        return "head_on"
+    return "between"
+
+
+def subset_of(plan: EpisodePlan, cfg: dict | None = None) -> str | None:
+    """Scoring class of an approaching episode, from where it hits the drone (decisions_log 32):
+    off_centre (a correct side exists), head_on (either side is correct) or between (in neither
+    test set). None for passing and receding."""
+    if plan.kind != "approaching":
+        return None
+    cfg = cfg or ranges()
+    reach = plan.params["radius_m"] + plan.params["drone_radius_m"]
+    return _subset(plan.params["lateral_offset_m"] / reach, cfg)
+
+
+def correct_dodges(plan: EpisodePlan, cfg: dict | None = None) -> set[str]:
+    """Dodge directions scored as correct: away from the side the object hits (off-centre);
+    either side (head-on); none for 'between' episodes, which are not scored."""
+    sub = subset_of(plan, cfg)
+    if sub == "off_centre":
+        return {"right" if plan.params["path_side"] == "left" else "left"}
+    if sub == "head_on":
+        return {"left", "right"}
+    return set()
+
+
+def plan_episode(
+    kind: str, seed: int, cfg: dict | None = None, subset: str | None = None
+) -> EpisodePlan:
+    """Draw one episode's parameters and its exact path. Redraws until the start is in view.
+    subset ("off_centre" / "head_on", approaching only) redraws until the hit falls in that class;
+    it also selects its own random stream, so subsets never share draws."""
     if kind not in KINDS:
         raise ValueError(f"unknown kind {kind!r}")
+    if subset is not None and (kind != "approaching" or subset not in SUBSETS):
+        raise ValueError(f"subset {subset!r} needs kind 'approaching' and one of {SUBSETS}")
     cfg = cfg or ranges()
     r = cfg["ranges"]
     rd = cfg["drone_radius_m"]
-    rng = np.random.default_rng([KINDS.index(kind), seed])
+    # every stream has the same length (numpy treats [0, 10] and [0, 10, 0] as the same seed)
+    sub_code = 0 if subset is None else 1 + SUBSETS.index(subset)
+    rng = np.random.default_rng([KINDS.index(kind), sub_code, seed])
     for _ in range(1000):
         u = {k: float(rng.uniform(*v)) for k, v in r.items()}
         R, v, T = u["radius_m"], u["speed_mps"], u["duration_s"]
@@ -192,7 +237,12 @@ def plan_episode(kind: str, seed: int, cfg: dict | None = None) -> EpisodePlan:
         az0, el0 = bearing(p0)
         ends = np.array([p0, p0 + vel * t_end])  # straight line: lowest point is at an end
         above_floor = ends[:, 2].min() - R >= cfg["floor_clearance_m"]
-        if max(abs(az0[0]), abs(el0[0])) <= cfg["max_start_bearing_deg"] and above_floor:
+        in_subset = subset is None or _subset(b * n[1] / reach, cfg) == subset
+        if (
+            max(abs(az0[0]), abs(el0[0])) <= cfg["max_start_bearing_deg"]
+            and above_floor
+            and in_subset
+        ):
             break
     else:
         raise RuntimeError(f"no valid start in 1000 draws ({kind}, seed {seed})")
@@ -391,8 +441,112 @@ def summary(n: int = 300) -> dict:
     return out
 
 
+def subset_report(n: int = 500, path: Path = Path("logs/episode_subsets.json")) -> dict:
+    """Phase 8.2: counts and properties of the scoring classes (numpy only; no model is run)."""
+    import json
+
+    cfg = ranges()
+    natural = [subset_of(plan_episode("approaching", s, cfg), cfg) for s in range(2 * n)]
+    out = {
+        "generator_version": GENERATOR_VERSION,
+        "natural_share_of_approaching": {
+            k: natural.count(k) / len(natural) for k in ("off_centre", "between", "head_on")
+        },
+    }
+    for sub in SUBSETS:
+        plans = [plan_episode("approaching", s, cfg, subset=sub) for s in range(n)]
+        image_agrees = {}
+        for ttc in (1.0, 0.5, 0.3, 0.2, 0.1):
+            hits = []
+            for p in plans:
+                k = int(np.argmin(np.abs(p.ttc_s - ttc)))
+                hits.append(("left" if p.azimuth_deg[k] > 0 else "right") == p.params["path_side"])
+            image_agrees[f"{int(ttc * 1000)}_ms"] = round(float(np.mean(hits)), 3)
+        out[sub] = {
+            "n": n,
+            "path_side_left": sum(p.params["path_side"] == "left" for p in plans),
+            "image_side_start_differs_from_path_side": sum(
+                p.params["image_side_start"] != p.params["path_side"] for p in plans
+            ),
+            "share_where_object_centre_is_on_the_hit_side_at_ttc": image_agrees,
+            "mean_radius_m": round(float(np.mean([p.params["radius_m"] for p in plans])), 3),
+            "mean_speed_mps": round(float(np.mean([p.params["speed_mps"] for p in plans])), 3),
+            "mean_abs_path_azimuth_deg": round(
+                float(np.mean([abs(p.params["path_azimuth_deg"]) for p in plans])), 2
+            ),
+            "median_frames": int(np.median([len(p.times_s) for p in plans])),
+        }
+    path.write_text(json.dumps(out, indent=2) + "\n")
+    print("wrote", path)
+    return out
+
+
+def _miss_after_sidestep(p: EpisodePlan, dy: float) -> float:
+    """Gap between object surface and drone sphere at closest approach, drone moved dy (+ = left)."""
+    p0, v = p.pos[0], p.pos[1] - p.pos[0]
+    eye = EYE + np.array([0.0, dy, 0.0])
+    t = -(p0 - eye) @ v / (v @ v)
+    return float(
+        np.linalg.norm(p0 + v * t - eye) - p.params["radius_m"] - p.params["drone_radius_m"]
+    )
+
+
+def side_checks(n: int = 1000, path: Path = Path("logs/episode_side_checks.json")) -> dict:
+    """Phase 8.2 geometry checks behind the side rule (numpy only; no model is run).
+    option 1 = all off-centre episodes, scored by the hit side; option 2 = the subset where the
+    object comes from the side it hits (image side and hit side agree)."""
+    import json
+
+    cfg = ranges()
+    plans = [plan_episode("approaching", s, cfg, subset="off_centre") for s in range(n)]
+    sets = {
+        "option_1_all_off_centre": plans,
+        "option_2_comes_from_hit_side": [
+            p
+            for p in plans
+            if ("left" if p.params["path_azimuth_deg"] > 0 else "right") == p.params["path_side"]
+        ],
+    }
+    out = {"generator_version": GENERATOR_VERSION, "window_s": 0.5}
+    for name, ps in sets.items():
+        res = {"n": len(ps), "sidestep": {}, "readability": {}}
+        for d in (0.2, 0.3, 0.5):
+            away = [d if p.params["path_side"] == "right" else -d for p in ps]
+            ma = np.array([_miss_after_sidestep(p, a) for p, a in zip(ps, away, strict=True)])
+            mw = np.array([_miss_after_sidestep(p, -a) for p, a in zip(ps, away, strict=True)])
+            res["sidestep"][f"{d}_m"] = {
+                "away_from_hit_larger_miss": round(float(np.mean(ma > mw)), 3),
+                "away_from_hit_clears": round(float(np.mean(ma > 0)), 3),
+                "wrong_way_clears": round(float(np.mean(mw > 0)), 3),
+                "neither_clears": round(float(np.mean((ma <= 0) & (mw <= 0))), 3),
+            }
+        for ttc in (0.3, 0.2, 0.1):
+            pos_ok, drift_ok, drift = [], [], []
+            for p in ps:
+                k = int(np.argmin(np.abs(p.ttc_s - ttc)))
+                col = project(p.pos[[max(0, k - 15), k]])[:, 0]
+                dcol = col[1] - col[0]
+                pos_ok.append(
+                    ("left" if p.azimuth_deg[k] > 0 else "right") == p.params["path_side"]
+                )
+                drift_ok.append(("left" if dcol < 0 else "right") == p.params["path_side"])
+                drift.append(abs(dcol))
+            res["readability"][f"{int(ttc * 1000)}_ms"] = {
+                "image_position_gives_hit_side": round(float(np.mean(pos_ok)), 3),
+                "drift_direction_gives_hit_side": round(float(np.mean(drift_ok)), 3),
+                "median_drift_px": round(float(np.median(drift)), 1),
+                "p10_drift_px": round(float(np.percentile(drift, 10)), 1),
+            }
+        out[name] = res
+    path.write_text(json.dumps(out, indent=2) + "\n")
+    print("wrote", path)
+    return out
+
+
 if __name__ == "__main__":
     import json
 
     print(json.dumps(summary(), indent=1))
+    print(json.dumps(subset_report(), indent=1))
+    print(json.dumps(side_checks(), indent=1))
     make_figure()

@@ -151,3 +151,49 @@ def test_rendering_is_deterministic_and_independent_of_render_order(renderer):
         fresh.close()
     assert np.array_equal(a.frames, b.frames)
     assert (a.centroid_px[0, 0] < ep.SIZE / 2) == (pl.params["image_side_start"] == "left")
+
+
+@pytest.mark.parametrize("subset", ep.SUBSETS)
+def test_subset_episodes_fall_in_their_class_and_score_by_the_hit_side(subset):
+    for s in range(100):
+        pl = ep.plan_episode("approaching", s, CFG, subset=subset)
+        assert ep.subset_of(pl, CFG) == subset
+        frac = abs(pl.params["lateral_offset_m"]) / (pl.params["radius_m"] + CFG["drone_radius_m"])
+        if subset == "off_centre":
+            assert frac >= CFG["off_centre_min_fraction"]
+            away = "right" if pl.params["path_side"] == "left" else "left"
+            assert ep.correct_dodges(pl, CFG) == {away}
+        else:
+            assert frac <= CFG["head_on_max_fraction"]
+            assert ep.correct_dodges(pl, CFG) == {"left", "right"}
+
+
+def test_subsets_use_their_own_random_streams_and_need_approaching():
+    a = ep.plan_episode("approaching", 4, CFG, subset="off_centre")
+    b = ep.plan_episode("approaching", 4, CFG, subset="head_on")
+    assert a.params["radius_m"] != b.params["radius_m"]
+    with pytest.raises(ValueError):
+        ep.plan_episode("passing", 0, CFG, subset="head_on")
+    with pytest.raises(ValueError):
+        ep.plan_episode("approaching", 0, CFG, subset="sideways")
+
+
+def test_between_episodes_are_not_scored_and_other_kinds_have_no_class():
+    between = next(
+        p
+        for s in range(200)
+        if ep.subset_of(p := ep.plan_episode("approaching", s, CFG), CFG) == "between"
+    )
+    assert ep.correct_dodges(between, CFG) == set()
+    assert ep.subset_of(ep.plan_episode("receding", 0, CFG), CFG) is None
+
+
+def test_random_streams_never_collide_across_kinds_subsets_and_seeds():
+    seen = {}
+    for kind in ep.KINDS:
+        subs = [None, *ep.SUBSETS] if kind == "approaching" else [None]
+        for sub in subs:
+            for s in range(30):
+                key = round(ep.plan_episode(kind, s, CFG, subset=sub).params["radius_m"], 12)
+                assert key not in seen, (kind, sub, s, seen.get(key))
+                seen[key] = (kind, sub, s)

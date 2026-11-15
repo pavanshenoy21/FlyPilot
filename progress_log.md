@@ -472,3 +472,41 @@ The input is spread across many neurons; no small group dominates (the strongest
 **Checks:** whole suite 163 passed; ruff clean.
 
 **Next:** 8.2. First a decision for Pavan: which side counts as the correct dodge (see above), together with the off-centre / head-on split. Then 8.3 (disjoint seed sets).
+
+## 2026-11-15 — Phase 8, sub-stage 8.2 (off-centre main set, head-on subset; side rule PROPOSED)
+
+**Status of the side rule:** Pavan replied "continue" to the 8.1 question (option 1, score by the hit side, versus option 2, make the side an object comes from and the side it hits agree). Claude first took that as accepting the recommendation, then marked it **proposed**: "continue" did not pick an option, and the checks below change the trade-off. Nothing has been run on simulator episodes, so either option is still open.
+
+**Done**
+- `sim/episodes.py`:
+  - `subset_of(plan)` classifies an approaching episode by where its path hits the drone. The measure is |lateral offset| / (object radius + drone radius): **off-centre** if >= 0.3 (main test set), **head-on** if <= 0.1 (reported separately), **between** otherwise (in neither scored set).
+  - `correct_dodges(plan)`: away from the hit side (off-centre); either side (head-on); none (between).
+  - `plan_episode(..., subset=...)` redraws until the episode falls in the class.
+  - `subset_report()` writes `logs/episode_subsets.json`; `side_checks()` writes `logs/episode_side_checks.json`.
+- **Bug fixed:** numpy treats `[0, 10]` and `[0, 10, 0]` as the same seed, so plain approaching seed 10 and off-centre seed 0 shared draws. Every random stream now has the same length `[kind, subset, seed]`. A new test checks that no draws are shared across kinds, subsets and seeds. This changes the draws of 8.1; nothing had been cached or run.
+- `configs/prereg.yaml`: `threat_side: path_side` and the `subsets` thresholds, both marked PROPOSED. `angle_thresholds` replaced, because the split is by where the object hits, not the angle it comes from.
+- `tests/test_episodes.py`: 26 tests (5 new: subset classes and scoring, own streams, the between class not scored, no stream collisions).
+
+**Counts** (`logs/episode_subsets.json`; numpy only, no model):
+- Natural share of approaching episodes: off-centre 53%, between 33%, head-on 14%.
+- Off-centre and head-on sets are alike in size, speed and approach angle (mean radius 0.24-0.25 m, speed 2.7 m/s, |azimuth| 12-13 deg, median 67-68 frames). Hit side is left in 264/500 off-centre episodes.
+
+**Side checks** (`logs/episode_side_checks.json`; 1,000 off-centre plans; option 2 = the 478 of them where the object comes from the side it hits):
+
+| | Option 1 (all off-centre) | Option 2 (comes from hit side) |
+|---|---|---|
+| Sidestep 0.3 m away from the hit side clears | 98.8% | 98.3% |
+| Sidestep 0.3 m the wrong way clears | 3.9% | 3.3% |
+| Away-from-hit gives the larger miss (0.2, 0.3, 0.5 m sidesteps) | 100% | 100% |
+| Object's image position on the hit side, 200 ms before impact | 75% (68% at 300 ms, 86% at 100 ms) | 100% |
+| Direction the object drifts in the image gives the hit side (0.5 s window, ending 300/200/100 ms) | 100% | 100% |
+| Median drift over that window, at 200 ms | 15 px (10th percentile 10 px) | 16 px |
+
+What this means:
+- **The hit-side label is a real crash outcome, not a convention.** With a sidestep around 0.3 m, dodging away from the hit side almost always clears, and dodging the wrong way almost always crashes.
+- **The hit side is readable in option 1, but from motion, not position.** The drift is about 1-1.5 cells of the fly's 12 x 12 grid (one cell is about 10.7 px).
+- The fly's left/right race probably follows where the expansion is (position), so option 1 may cost the fly on side accuracy, while a CNN can learn the drift. That would be a legitimate result, but it is a different task from the synthetic set and from locked decision 5's image-halves reading. Option 2 keeps the two cues in agreement.
+
+**Checks:** whole suite 168 passed; ruff clean.
+
+**Next:** Pavan chooses option 1 or 2 (decisions_log 32). Then 8.3, disjoint seed sets.
