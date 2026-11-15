@@ -110,6 +110,9 @@ Format: date · decision · reason · who decided.
     *Decided by:* Pavan ("Each shuffle gets the same tuning procedure", 2026-11-09), on Claude's recommendation.
     *Note (2026-11-15, after the run):* the per-side split turned out to be a weak lever on shuffled wiring (each giant fiber pools both eyes), so 7 of 13 split shuffles stayed unbalanced, and the main-analysis warning times mostly follow the chosen gain. No change to the procedure; both points are reported in `docs/11_shuffle_control_report.md`, with the equal-gain run as the cleaner timing comparison.
 
+30. **Demo example selection (Phase 7.4).** The Phase II clip shows the first off-centre held-out loom (seed 2000) with the first wiring seed (0). The logged outcome for this pair (real correct, shuffle wrong) was already known when the rule was chosen, so it is stated as a simple rule, not a blind one. To keep the single example from being over-read, the clip shows the totals from the logs on screen (real 45/46; this shuffle 35/46, the best of the 20; 20 shuffles 47% on average).
+    *Decided by:* Claude, for Pavan's review.
+
 ## Still open from earlier planning (see `06_open_items.md`)
 
 - How to handle the differences between the abstract and the locked plan (motion front end, dodge direction, sweep sizes).

@@ -122,5 +122,5 @@ Per-shuffle numbers are in `logs/shuffle_per_seed.csv`.
 | `fly/shuffle_figure.py`, `tests/test_shuffle_figure.py`, `notebooks/figures/shuffle_histogram.png` | The figure (7.3), drawn from saved logs only |
 | `decisions_log.md` 28–29, `progress_log.md` 7.1–7.2 | Decisions and dated record |
 
-**Still to do in Phase 7:**
-- **7.4:** the Phase II "what we've built" summary.
+**Rest of Phase 7:**
+- **7.4:** done — `docs/12_phase2_summary.md` and the demo clip `notebooks/figures/phase2_demo.mp4`.

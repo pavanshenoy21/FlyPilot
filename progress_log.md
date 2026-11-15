@@ -416,3 +416,15 @@ The input is spread across many neurons; no small group dominates (the strongest
 **Checks:** whole suite 141 passed; ruff clean.
 
 **Next:** 7.4, the Phase II "what we've built so far" summary.
+
+## 2026-11-15 — Phase 7, sub-stage 7.4 (Phase II artifact: demo clip, figures, one-page summary)
+
+**Done**
+- `demo/phase2_demo.py`: demo clip of one looming object through the real circuit and one shuffled circuit side by side (camera view, every LPLC2/LC4 spike, both giant fibers, trigger and implied dodge), 3x slower than real time. Selection rule: first off-centre held-out loom (seed 2000), first wiring seed (0). Honest note: the logged outcomes for this pair had already been printed when the rule was written, so it is a simple rule, not a blind one; the docstring and the on-screen footer say only what the rule is. Both runs are asserted against the saved logs before drawing (real: left at 169 ms; shuffle 0: right at 144 ms, so its dodge would go into the object). Totals shown on screen, read from the logs: real 45/46, this shuffle 35/46 (the best of the 20), 20 shuffles 47%. Outputs `notebooks/figures/phase2_demo.mp4` (0.2 MB), `phase2_demo.gif` (0.4 MB), `phase2_demo_final.png`. `tests/test_phase2_demo.py` (1 test: log check plus a 3-frame render to a temporary folder).
+- `notebooks/figures/heldout_results_split.png`: the held-out figure redrawn from the per-side-gain runs (median 189 ms), so the summary's numbers and figures agree. The older `heldout_results.png` (single gain, 185 ms) is kept as the 6.5 record.
+- `docs/12_phase2_summary.md`: summary for the supervisor (about one page of text plus three figures). Covers what is built, the Gate G2 and shuffle results, what the results do and do not show (dodge side follows the real same-side routing; timing only suggestive; detection at ceiling; synthetic only; LPLC2/LC4 are about 20% of the giant fiber's input; the 12 x 12 grid risk against a CNN), and what is not built yet.
+- Not reused: `circuit_raster.png` (its title still says "placeholder before calibration"; `fly/circuit.py` is hashed in prereg, so the demo draws its own raster instead).
+
+**Checks:** whole suite 142 passed; ruff clean.
+
+**Phase 7 complete.** Next: Phase 8, simulator episode generator and pre-registration (Gate G4).
