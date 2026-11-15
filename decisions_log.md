@@ -113,6 +113,15 @@ Format: date · decision · reason · who decided.
 30. **Demo example selection (Phase 7.4).** The Phase II clip shows the first off-centre held-out loom (seed 2000) with the first wiring seed (0). The logged outcome for this pair (real correct, shuffle wrong) was already known when the rule was chosen, so it is stated as a simple rule, not a blind one. To keep the single example from being over-read, the clip shows the totals from the logs on screen (real 45/46; this shuffle 35/46, the best of the 20; 20 shuffles 47% on average).
     *Decided by:* Claude, for Pavan's review.
 
+31. **Simulator episode design (Phase 8.1), proposed until Gate G4.**
+    - *Drone pose:* held fixed at (0, 0, 1) m with no physics while frames are recorded, so hover jitter over the checkered floor does not add motion. Declared simplification; the closed loop (Phase 9) uses physics after the trigger.
+    - *Impact:* the object's surface reaches a 0.10 m sphere around the camera. Phase 9 must use the same hit rule.
+    - *Kinds:* passing is a near miss (approach-like, missing the drone by 0.3-1.0 m), as locked decision 19 says, not the sideways crossing of the synthetic set. All kinds share the size, speed, timing and direction ranges; the receding start range was widened to 0.5-6 m so starting size does not give the kind away.
+    - *Validity:* paths that would touch the floor or start outside the view are redrawn.
+    - *Rendering:* greyscale by BT.601 luma; frames 128 x 128 (which settles `cnn.frame_size` at Gate G4).
+    - *Side label: OPEN.* Both `image_side_start` and `path_side` are stored; they disagree on 251 of 500 approaching plans. The rule is decided in 8.2, before any model runs.
+    *Decided by:* Claude, for Pavan's review at Gate G4.
+
 ## Still open from earlier planning (see `06_open_items.md`)
 
 - How to handle the differences between the abstract and the locked plan (motion front end, dodge direction, sweep sizes).

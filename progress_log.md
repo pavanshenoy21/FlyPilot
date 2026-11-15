@@ -428,3 +428,47 @@ The input is spread across many neurons; no small group dominates (the strongest
 **Checks:** whole suite 142 passed; ruff clean.
 
 **Phase 7 complete.** Next: Phase 8, simulator episode generator and pre-registration (Gate G4).
+
+## 2026-11-15 — Phase 8, sub-stage 8.1 (scripted simulator episode generator)
+
+**Done**
+- `sim/episodes.py` (generator version `episodes-1`): one dark sphere per episode on a straight line at constant speed, filmed by the drone's own camera in gym-pybullet-drones (60 degree view, 128 x 128, 30 fps, greyscale by ITU-R BT.601 luma). Two parts:
+  - `plan_episode(kind, seed)`: numpy only. Draws size, speed, timing and the direction the object comes from (azimuth +-25 deg, elevation +-10 deg), builds the path and computes the exact time to contact for every frame.
+  - `Renderer.render(plan)`: PyBullet frames plus the object's pixel count and centroid from segmentation.
+  An `Episode` has the same fields as a synthetic `Stimulus`, so the fly code can read it unchanged.
+- Kinds draw from the same ranges of size, speed, timing and direction, so the path separates them. The redraw rules shift them slightly (mean path elevation +2.0, +1.6 and +2.6 deg for approaching, passing and receding, because downward paths are removed; mean |azimuth| 12.8, 11.3, 13.5 deg; mean radius 0.24-0.25 m and speed 2.7 m/s for all three):
+  - **approaching**: the line passes within 0.8 x (object radius + drone radius) of the camera, so it hits; frames stop before contact
+  - **passing**: a near miss, same approach but missing the drone by 0.3-1.0 m; frames continue 0.5 s past closest approach
+  - **receding**: starts 0.5-6 m away and moves straight off
+- **Impact definition** (also the Phase 9 hit rule): the object's surface reaches a 0.10 m sphere around the camera (CF2X arm 0.04 m + propeller about 0.023 m, plus margin).
+- **Side labels: an open problem, found by a check.** Each episode stores two side labels:
+  - `image_side_start`: where the object first appears
+  - `path_side`: which side of the drone the path hits, so a sidestep away from it increases the miss distance
+
+  On 500 approaching plans they **disagree on 251** (about half), and the object's image crosses the centre line before contact on 159. The reason: each path is aimed at a random point on the drone, independent of the direction it comes from. The synthetic set did not have this, because there the object moved parallel to the camera axis. **The rule for which side counts as correct is left open** (prereg `episodes.threat_side`) and must be decided with the off-centre threshold in 8.2, before any model runs. The median lateral offset is 0.10 m; 24% are within 0.05 m of centre.
+- Ranges and rules written into `configs/prereg.yaml` (episodes.*), marked PROPOSED until Gate G4. `notebooks/figures/sim_episodes.png`: one episode of each kind.
+- `tests/test_episodes.py` (21 tests):
+  - contact time against 10 microsecond time stepping
+  - TTC counts down exactly one frame at a time; no frame at or after contact
+  - constant bearing when aimed at the eye; drift bounded by the aim-offset angle otherwise
+  - passing never touches and misses by the specified margin; receding always moves away
+  - every start in view (300 draws per kind); no path touches the floor
+  - both side labels agree with the image and the path geometry; plans reproducible
+  - rendered centroid within 2 px and area within 20% of the geometry
+  - rendering deterministic, including a fresh renderer against one that rendered another size first (parallel rendering in 8.4)
+
+**Checks made while building**
+- **Shadow:** no shadow is drawn. With and without the sphere, only the sphere's own pixels change (1 stray edge pixel).
+- **Render speed:** about 65 ms per frame (segmentation on or off), so about 4.5 s per episode. Caching (8.4) and parallel rendering will be needed for the 1,000-episode pool.
+- **Two problems found and fixed before freezing:**
+  1. Downward paths sank the sphere into the floor (48/300 approaching, 41 passing, 87 receding draws). Every path is now redrawn unless the sphere stays 5 cm above the floor.
+  2. Receding objects all started close (0.8-2.5 m against 2.7-11.9 m for the others), so starting size alone would have given them away. The receding start range was widened to 0.5-6 m; start distances now overlap (0.8-6.4 m against 2.7-11.9 m).
+- **Episode lengths (300 plans per kind):** approaching 46-90 frames (median 65), passing 61-105 (81), receding 46-90 (66). Starting angular size: approaching 1.2-12 deg, passing 1.1-13 deg, receding 2.3-45 deg.
+
+**Not done on purpose:** no model, the fly circuit included, has been run on a simulator episode. That waits until the episode values are frozen (Gate G4), as with the synthetic sets.
+
+- **Cache key note for 8.4:** the output changed twice under version `episodes-1` (receding range, floor rule), and the draws depend on the prereg ranges. The cache key must therefore include a hash of prereg's `episodes` block as well as the version string.
+
+**Checks:** whole suite 163 passed; ruff clean.
+
+**Next:** 8.2. First a decision for Pavan: which side counts as the correct dodge (see above), together with the off-centre / head-on split. Then 8.3 (disjoint seed sets).

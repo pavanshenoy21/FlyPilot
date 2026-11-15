@@ -160,6 +160,30 @@ episodes:                  # locked: decision 19
   types: [approaching, passing, receding]
   varied: [speed, size, approach_angle, start_side]
   exact_ttc: true
+  implementation: sim/episodes.py           # Phase 8.1, generator version episodes-1 (decisions_log 31)
+  status: PROPOSED until Gate G4 (Pavan reviews); written 2026-11-15 before any model saw a simulator episode
+  camera: {library_camera: true, fov_deg: 60, size_px: 128, fps: 30, greyscale: itu_r_bt601_luma}
+  drone_pose: held fixed at (0, 0, 1) m facing +x while frames are recorded (no hover jitter)
+  object: {shape: sphere, grey: 0.10, kinematic: true, straight_line_constant_speed: true}
+  ranges:                                  # every kind draws from the same ranges
+    radius_m: [0.10, 0.40]
+    speed_mps: [1.5, 4.0]
+    duration_s: [1.5, 3.0]                 # approaching: contact time; passing: closest-approach time; receding: length
+    azimuth_deg: [-25, 25]                 # direction the object comes from (+ = left of image)
+    elevation_deg: [-10, 10]
+    receding_start_m: [0.5, 6.0]           # receding: start gap between object surface and drone sphere (overlaps the other kinds' start distances)
+  collision:
+    definition: object surface reaches a sphere of drone_radius_m around the camera (also the Phase 9 hit rule)
+    drone_radius_m: 0.10                   # CF2X arm 0.04 m + propeller about 0.023 m, plus margin
+    collision_offset_fraction: 0.8         # approaching lines pass within 0.8 x (R + drone radius) of the camera
+  passing:
+    miss_margin_m: [0.3, 1.0]              # gap between object surface and drone sphere at closest approach, sideways
+    frames_after_closest_approach_s: 0.5
+  field_of_view:
+    max_start_bearing_deg: 27              # start position redrawn until |azimuth| and |elevation| <= 27 (view is +-30)
+  floor_clearance_m: 0.05                 # sphere bottom stays this far above the floor for the whole path (redrawn otherwise)
+  threat_side: "OPEN - decide in 8.2 before any model runs. Stored per episode as image_side_start (first-frame azimuth)
+    and path_side (side of the drone the path hits); they disagree on about half of approaching episodes (8.1 check)"
   off_centre_main_set: true
   head_on_subset:                        # locked: decision 6
     reported_separately: true
