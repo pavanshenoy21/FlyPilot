@@ -2,7 +2,7 @@
 
 This is the map of the project. It says what each file is for, what each planned folder will hold, what each scientific and engineering term means here, and how the parts connect. Status is marked for every item: **exists** (on disk now), **planned** (designed, not created) or **placeholder** (exists but is empty or temporary).
 
-Snapshot date: 7 Nov 2026 (after Phase 3A). The numbered documents now live in `docs/`.
+Snapshot date: 28 Nov 2026 (Phases 1–13 implemented and tested; 189 pytest tests passing). For quickstart commands, see the root `README.md`.
 
 ---
 
@@ -11,25 +11,28 @@ Snapshot date: 7 Nov 2026 (after Phase 3A). The numbered documents now live in `
 ```
 Bio-Insp EL/
 ├── .git/, .gitignore             Git repository (branch main) and its ignore list (see section 6)
+├── README.md                     Project overview and how-to-run guide
 ├── CLAUDE.md                     Entry point for every new session (kept out of Git)
 ├── progress_log.md               Dated record of what was done and what passed
 ├── decisions_log.md              Dated record of decisions, deviations and open questions
 ├── pyproject.toml, uv.lock       Python 3.12 environment with pinned versions (.venv/ is the environment itself)
-├── docs/                         Planning documents 01-10 (01-09 described in section 2; 10 is the Gate G1 report)
-├── configs/                      prereg.yaml (draft evaluation values), data_version.yaml (pinned FlyWire data)
-├── connectome/                   build_subgraph.py, analyze_subgraph.py, data/subgraph_v783/ (output), data/raw/ (downloads)
-├── sim/                          env_check.py (simulator smoke test)
-├── demo/                         pitch_figures.py (figures for the pitch)
-├── fly/, models/, eval/          READMEs only so far (code arrives in Phases 4-12)
-├── tests/                        test_environment.py, test_subgraph.py, test_analyze_subgraph.py
-├── notebooks/figures/            circuit_subgraph.png, looming_frames.png, subgraph_weights.png
-├── logs/                         env_check.txt
+├── docs/                         Planning documents 01-09 + G1/G3/Phase II reports (10-12)
+├── configs/                      prereg.yaml (frozen at Gate G4), lif_params.yaml, data_version.yaml
+├── connectome/                   build_subgraph.py, analyze_subgraph.py, asymmetry_check.py, probe_receptive_fields.py
+├── sim/                          env_check.py, stimuli.py, episodes.py, seeds.py, cache.py, closed_loop.py
+├── fly/                          lif.py, frontend.py, receptive_fields.py, circuit.py, calibrate.py, side_gain.py, heldout.py, shuffle*.py
+├── models/                       window.py, cnn.py, resnet_temporal.py, train.py
+├── eval/                         threshold.py, metrics.py, shifts.py, plots.py, run_sweep.py
+├── demo/                         pitch_figures.py, phase2_demo.py, race_demo.py
+├── tests/                        19 pytest files (189 tests)
+├── notebooks/figures/            Generated figures, GIFs, and MP4 clips
+├── logs/                         Calibration, shuffle, episode checks, and seed_sets.json
 ├── Fly_Wired_AI_EL_Abstract_1.docx    Your abstract
 ├── FlyPilot_EL_Phase1.pptx            The original pitch deck (15 slides)
 └── FlyPilot_EL_Phase1_v2.pptx         Deck with speaker notes and progress slides (18 slides)
 ```
 
-Real FlyWire data has been downloaded and the looming subgraph built. No circuit has been simulated yet and nothing has been trained.
+Real FlyWire data has been extracted into `subgraph_v783/`, the LIF circuit and 20-seed shuffle control passed Gates G1–G3, `configs/prereg.yaml` is frozen at Gate G4, and the closed-loop simulator, CNN/ResNet baselines, evaluation sweeps, and race demo are all implemented and verified.
 
 ---
 
@@ -77,27 +80,25 @@ Excludes `CLAUDE.md`, documents 01-07 in `docs/`, the abstract and the original 
 
 ---
 
-## 3. Planned folders and files (not yet created)
+## 3. Code folders and file map (all implemented)
 
-These come from `03_implementation_plan.md`, `07` Phase 1 and the logs planned in `07`.
+**Status on 28 Nov 2026:** All core modules across Phases 1–13 are implemented and verified (`189` pytest tests passing). `configs/prereg.yaml` is frozen at Gate G4.
 
-**Status on 15 Nov:** `pyproject.toml`, `uv.lock`, all folders, both logs, `configs/prereg.yaml` (draft), `configs/data_version.yaml`, `connectome/build_subgraph.py` and `connectome/analyze_subgraph.py`, `fly/lif.py`, `configs/lif_params.yaml` and `sim/stimuli.py`, `fly/frontend.py` `fly/receptive_fields.py` and `fly/frontend_report.py` `fly/circuit.py`, `fly/calibrate.py`, `fly/heldout.py`, `fly/side_gain.py`, `fly/shuffle.py`, `fly/shuffle_eval.py`, `fly/shuffle_figure.py`, `demo/phase2_demo.py` and `sim/episodes.py` now exist (the shuffle lives in `fly/`, not `connectome/`). Still planned: `fly/*.py`, `models/*.py`, `eval/*.py` and the other simulation and demo files.
-
-| Path | Created in | Will hold |
+| Path | Phase | Holds |
 |---|---|---|
-| `pyproject.toml` | Phase 1.3 | Pinned Python dependencies (PyTorch, NumPy, PyBullet, gym-pybullet-drones, pytest) |
-| `connectome/` | Phase 1.1 | FlyWire fetch and subgraph code. `connectome/data/raw/` for downloaded data, not committed if large |
-| `fly/` | Phase 1.1 | Fly pipeline: `frontend.py` (Reichardt motion detector), `lif.py` (neuron and synapse model), `circuit.py` (wiring LPLC2/LC4 to giant fibers), `calibrate.py` (the one global scale) |
-| `sim/` | Phase 1.1 | Simulation: `episodes.py` (scripted generator), `render.py`, `drone_env.py`, `dodge.py` (sidestep) |
-| `models/` | Phase 1.1 | Baselines: `cnn_scratch.py`, `resnet_temporal.py`, `train.py`, `tuning.py` |
-| `eval/` | Phase 1.1 | Scoring: `metrics.py` (TTC, false alarms), `sweeps.py`, `robustness.py`, `plots.py` |
-| `demo/` | Phase 1.1 | Race: `race.py`, `overlay.py` |
-| `configs/` | Phase 1.1 / 1.6 | `prereg.yaml` (evaluation values, draft until Phase 8), `lif_params.yaml` (Phase 4), `data_version.yaml` (Phase 2) |
-| `tests/` | Phase 1.1 / 1.5 | Pytest tests, one set per module |
-| `notebooks/` | Phase 1.1 | Exploration and figures, e.g. `01_subgraph_summary.ipynb` |
-| `logs/` | Phase 1.1 | Environment checks and run logs, e.g. `env_check.txt` |
-| `progress_log.md` | Phase 1.7 | Dated record of what was done each session |
-| `decisions_log.md` | Phase 1.7 | Dated record of every decision and deviation |
+| `pyproject.toml` | Phase 1.3 | Pinned Python 3.12 dependencies (PyTorch CPU, NumPy, PyBullet, gym-pybullet-drones, pytest, ruff) |
+| `connectome/` | Phase 2–3 | FlyWire subgraph extraction (`build_subgraph.py`, `analyze_subgraph.py`, `asymmetry_check.py`, `probe_receptive_fields.py`), `data/subgraph_v783/` (tracked), `data/raw/` (gitignored) |
+| `fly/` | Phase 4–7 | `lif.py`, `frontend.py`, `receptive_fields.py`, `circuit.py`, `calibrate.py`, `side_gain.py`, `heldout.py`, `shuffle.py`, `shuffle_eval.py`, `shuffle_figure.py` |
+| `sim/` | Phase 5, 8, 9 | `env_check.py`, `stimuli.py`, `episodes.py`, `seeds.py`, `cache.py`, `closed_loop.py` |
+| `models/` | Phase 10 | `window.py`, `cnn.py` (`SmallCNN`, `TorchWindowController`), `resnet_temporal.py` (`ResNet18Temporal`), `train.py` (`EpisodeWindowDataset`, `train_budget`) |
+| `eval/` | Phase 11–14 | `threshold.py`, `metrics.py`, `shifts.py`, `plots.py`, `run_sweep.py` |
+| `demo/` | Phase 1, 7, 13 | `pitch_figures.py`, `phase2_demo.py`, `race_demo.py` |
+| `configs/` | Phase 1–8 | `prereg.yaml` (frozen at Gate G4), `lif_params.yaml`, `data_version.yaml` |
+| `tests/` | Phase 1–13 | 19 pytest test files (`189` tests) |
+| `notebooks/figures/` | All | Saved PNGs, GIFs, and MP4 clips |
+| `logs/` | All | Check logs, calibration/shuffle CSVs, `seed_sets.json`, and sweep results |
+| `progress_log.md` | All | Dated record of what was done each session |
+| `decisions_log.md` | All | Dated record of every decision and deviation (Decisions 1–33) |
 
 ---
 
@@ -147,28 +148,28 @@ These come from `03_implementation_plan.md`, `07` Phase 1 and the logs planned i
 ## 5. How the parts connect
 
 ```
-Camera frame (30 fps, from gym-pybullet-drones)
+Camera frame (30 fps, from gym-pybullet-drones / sim/episodes.py & sim/closed_loop.py)
    │
-   ├─► Reichardt front end (fixed)           fly/frontend.py
+   ├─► Reichardt front end (fixed)           fly/frontend.py + fly/receptive_fields.py
    │      └─► LPLC2/LC4 inputs, left and right halves
    │
-   ├─► LIF circuit: LPLC2/LC4 → GF           fly/lif.py + fly/circuit.py
-   │      weights = synapse count × global scale (fly/calibrate.py)
+   ├─► LIF circuit: LPLC2/LC4 → GF           fly/lif.py + fly/circuit.py + sim/closed_loop.py
+   │      weights = synapse count × 0.275 mV; input gain calibrated (fly/calibrate.py, fly/side_gain.py)
    │      first GF spike = trigger; side = which GF fired
-   │      shuffled copy: same, with rewired connections (connectome/shuffle.py)
+   │      shuffled copy: same, with rewired connections (fly/shuffle.py)
    │
-   ├─► From-scratch CNN (6-frame stack)      models/cnn_scratch.py
-   ├─► Frozen ResNet-18 + temporal head      models/resnet_temporal.py
-   │      both output: trigger, left/right
+   ├─► From-scratch CNN (6-frame stack)      models/window.py + models/cnn.py (SmallCNN)
+   ├─► Frozen ResNet-18 + GRU head           models/resnet_temporal.py (ResNet18Temporal)
+   │      both output: trigger logit, side logit (models/train.py)
    │
    ▼
-Same fixed sidestep in the simulator          sim/dodge.py
+Same fixed sidestep in the simulator          sim/closed_loop.py (sidestep_target / sidestep_velocity)
    ▼
-Scoring: TTC at trigger, FA rate, dodge success     eval/metrics.py
+Thresholding & scoring                        eval/threshold.py, eval/metrics.py
    ▼
-Sweeps, robustness, plots                     eval/sweeps.py, robustness.py, plots.py
+Sweeps, robustness, plots                     eval/run_sweep.py, eval/shifts.py, eval/plots.py
    ▼
-Race demo with neuron overlay                 demo/race.py, overlay.py
+Race demo with neuron overlay                 demo/race_demo.py
 ```
 
 **Rules that hold across the pipeline:**

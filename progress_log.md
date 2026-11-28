@@ -536,3 +536,7 @@ What this means:
 - `models/train.py`: replaced eager tensor concatenation with lazy `EpisodeWindowDataset` (`uint8` frame buffer + batched validation `_eval_loss`) to prevent RAM/VRAM OOM on 300–1,000 episode budgets.
 - `eval/threshold.py` & `eval/run_sweep.py`: added batched `max_trigger_probs`, binary-search `find_fly_threshold_gain` on `shared_no_dodge_threshold_set` (`<= 5%` FA, applied to real and shuffled fly circuits too), and deduplicated robustness shift generation across models.
 - `demo/race_demo.py`: added `record_race_video()` producing `notebooks/figures/race_demo.mp4` and `.gif` with Giant Fiber `Vm` trace overlay.
+
+**Documentation updated (2026-11-28)**
+- Added root `README.md` with project overview, architecture, verified Gate G1–G4 status, repo map, setup, and complete run instructions (tests, Phase 1–7 reproduction, `eval.run_sweep` local/Colab, `demo.race_demo`, limitations, and citations).
+- Updated folder READMEs (`configs/`, `connectome/`, `sim/`, `fly/`, `models/`, `eval/`, `demo/`, `tests/`, `logs/`, `notebooks/`) and `docs/08_project_guide.md` to reflect all implemented files and current commands.

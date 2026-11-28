@@ -1,0 +1,209 @@
+# FlyPilot — Connectome-Wired Escape Vision for Drones
+
+**Course:** Bio-Inspired Engineering (EL), RVCE Semester 3  
+**Team:** Pavan Shenoy P (`1RV25CS123`) · Pranav Aggarwal (`1RV25CS127`) · Pratham G Bhat (`1RV25CS131`)
+
+FlyPilot rebuilds the fruit fly's looming-escape neural circuit (**LPLC2 + LC4 → Giant Fiber DNp01**) directly from real synapse counts in the **FlyWire connectome** (snapshot 783) as a frozen leaky integrate-and-fire (LIF) spiking network, and evaluates it as a collision-avoidance vision system in the **`gym-pybullet-drones`** simulator against:
+
+1. **Real fly circuit** (frozen connectome weights, calibrated via a single pre-registered gain)
+2. **Shuffled fly circuit** (20 degree-preserving configuration-model rewirings)
+3. **From-scratch CNN** (`SmallCNN`, primary deep-learning baseline trained across 10–1,000 episodes)
+4. **Frozen ResNet-18 + GRU temporal head** (`ResNet18Temporal`, secondary reference baseline)
+
+---
+
+## Core Idea & Pipeline
+
+```text
+Camera Frame (128x128 greyscale, 30 fps)
+   │
+   ├─► Fly Front End (fly/frontend.py, fly/receptive_fields.py)
+   │      12x12 coarse ommatidia grid (5 deg/cell) → ON/OFF Reichardt motion detectors
+   │      → LPLC2 & LC4 receptive-field kernels placed from FlyWire lobula synapse centroids
+   │      → LIF Network (fly/lif.py, Shiu et al. 2024 constants, 0.1 ms steps)
+   │      → Left & Right Giant Fibers (first spike = trigger; side = threat side → dodge opposite)
+   │
+   ├─► Baselines (models/window.py, models/cnn.py, models/resnet_temporal.py)
+   │      6-frame sliding stack (stride 3, ~0.5 s history) → SmallCNN or ResNet18+GRU
+   │
+   ▼
+Closed-Loop Drone (sim/closed_loop.py — CtrlAviary + DSLPIDControl at 240 Hz)
+   Fixed-size lateral sidestep primitive (0.45 m, 0.20 s feedforward ramp, identical for all models)
+   ▼
+Pre-Registered Evaluation (eval/)
+   Shared <=5% false-alarm threshold calibration, TTC@trigger, dodge success, data efficiency, 5 robustness shifts
+```
+
+---
+
+## Key Verified Results & Gate Status
+
+| Gate / Phase | Question | Status | Verified Result |
+|---|---|---|---|
+| **G1** (Connectome) | Is the LPLC2/LC4 → GF subgraph usable? | **PASS** | **293** connections (**189** LPLC2 + **104** LC4 → 2 Giant Fibers), **1,885** synapses, **100% same-side**, all ACh excitatory |
+| **G2** (Synthetic) | Selective for looming on held-out stimuli? | **PASS** | **50/50** looms caught, **0/100** false alarms, median warning **189 ms**, off-centre dodge side **45/46 (98%)** |
+| **G3** (Shuffle) | Does real wiring beat degree-preserving rewires? | **PASS** | Real beats **20/20** shuffles on dodge side (**98% vs 47%**, *p* = 0.048); beats **19/20** on tuned warning time (**189 vs 174 ms**) |
+| **G4** (Prereg) | Pre-registered values frozen before sim sweeps? | **PASS** | Locked Decision 32 Option 1 (`path_side`), disjoint seed sets (`10000–60019`), CNN grid & 5×3 robustness shifts frozen in `configs/prereg.yaml` |
+
+*(Note: All synthetic results above are from Phases 1–7; full 1,000-episode simulator training sweeps are ready to run via `eval.run_sweep`.)*
+
+---
+
+## Repository Structure
+
+```text
+Bio-Insp EL/
+├── configs/                 # Frozen configuration YAMLs
+│   ├── data_version.yaml    # Pinned FlyWire v783 metadata
+│   ├── lif_params.yaml      # Shiu et al. 2024 LIF & synapse constants (0.275 mV/synapse)
+│   └── prereg.yaml          # Pre-registered evaluation rules, seed ranges, and shifts (frozen)
+├── connectome/              # FlyWire raw processing & subgraph analysis
+│   ├── build_subgraph.py    # Extracts LPLC2/LC4 -> GF nodes.csv, edges.csv, summary.json
+│   ├── analyze_subgraph.py  # Synapse weight distributions & threshold sensitivity
+│   ├── asymmetry_check.py   # Left vs right synapse asymmetry check
+│   ├── probe_receptive_fields.py # Samples lobula synapse centroids for RFs
+│   └── data/subgraph_v783/  # Processed connectome outputs (tracked in Git)
+├── sim/                     # Stimuli, simulator episodes, cache, and closed-loop drone
+│   ├── env_check.py         # PyBullet + gym-pybullet-drones smoke test
+│   ├── stimuli.py           # Analytic synthetic looming/passing/receding discs
+│   ├── episodes.py          # PyBullet episode planner (plan_episode) & Renderer
+│   ├── seeds.py             # Disjoint seed splits (calibration/train/val/threshold/test/smoke)
+│   ├── cache.py             # Compressed .npz episode disk cache (gitignored under sim/cache/)
+│   └── closed_loop.py       # 240 Hz CtrlAviary + DSLPIDControl loop & StreamingFlyController
+├── fly/                     # Spiking neural circuit & shuffle controls
+│   ├── lif.py               # Generic LIFNetwork & SpikeRecord (0.1 ms timestep)
+│   ├── frontend.py          # 12x12 coarse grid & ON/OFF Reichardt motion detectors
+│   ├── receptive_fields.py  # Maps FlyWire synapse centroids to 12x12 visual kernels
+│   ├── circuit.py           # End-to-end Circuit assembly & batch runner
+│   ├── calibrate.py         # Pre-registered input gain calibration
+│   ├── side_gain.py         # Pre-registered left/right symmetry split
+│   ├── heldout.py           # Gate G2 held-out evaluation
+│   └── shuffle*.py          # Degree-preserving configuration-model rewire & Gate G3 evaluation
+├── models/                  # Deep learning baselines
+│   ├── window.py            # 6-frame sliding window extractor (stride 3) & labels
+│   ├── cnn.py               # SmallCNN + TorchWindowController
+│   ├── resnet_temporal.py   # Frozen ResNet-18 + 1-layer GRU (with offline fallback for tests)
+│   └── train.py             # Lazy uint8 EpisodeWindowDataset, 5-fold CV (10/30), LR x WD grid
+├── eval/                    # Thresholding, metrics, shifts, and sweeps
+│   ├── threshold.py         # <=5% FA threshold search (Torch + binary-search Fly)
+│   ├── metrics.py           # Hit rate, FA rate, side accuracy, bootstrap 95% CI, match_rule()
+│   ├── shifts.py            # 5 robustness shifts x 3 severities
+│   ├── plots.py             # Data-efficiency curves & robustness heatmaps
+│   └── run_sweep.py         # Full Phase 11-14 evaluation sweep orchestrator
+├── demo/                    # Visualizations & race demos
+│   ├── pitch_figures.py     # Phase I figures
+│   ├── phase2_demo.py       # Phase II real vs shuffled spike-raster demo clip
+│   └── race_demo.py         # Phase 13 scripted race demo + Giant Fiber Vm MP4/GIF overlay
+├── tests/                   # 19 pytest files (189 automated tests)
+├── docs/                    # Project guide, presentation script, G1/G3/Phase II reports
+├── logs/                    # Logged CSV/JSON outputs from calibration, shuffles, seed manifest
+├── notebooks/figures/       # Generated PNGs, MP4s, and GIFs
+├── decisions_log.md         # Dated log of design decisions (Decisions 1–33)
+├── progress_log.md          # Dated build log
+└── pyproject.toml           # Python 3.12 dependencies (managed with uv)
+```
+
+---
+
+## Setup & Environment
+
+Requires **Python 3.12** (`>=3.12,<3.13`) and [`uv`](https://docs.astral.sh/uv/). The local `.venv` uses CPU-only PyTorch (`pyproject.toml`), while large CNN/ResNet sweeps can run on CUDA (e.g., Colab A100).
+
+```bash
+# Sync environment (if setting up fresh)
+uv sync --dev
+```
+
+All commands below assume execution from the repository root (`Bio-Insp EL/`) using `.venv/bin/python` (or `python` in an activated environment / Colab).
+
+---
+
+## How to Run Everything
+
+### 1. Verify Code Quality & Run All Tests
+```bash
+# Linter check across all source & test folders
+.venv/bin/ruff check sim fly connectome models eval demo tests
+
+# Full automated test suite (189 tests; takes ~3 min due to PyBullet rendering tests)
+.venv/bin/pytest -q
+```
+
+### 2. Inspect Connectome & Reproduce Phase 1–7 Results
+*(Requires raw FlyWire files in `connectome/data/raw/` only if rebuilding `subgraph_v783/` from scratch; prebuilt `nodes.csv`, `edges.csv`, and `receptive_fields.csv` are already tracked in `connectome/data/subgraph_v783/`.)*
+
+```bash
+# Subgraph weight analysis & figure
+.venv/bin/python connectome/analyze_subgraph.py
+
+# Left/right synapse asymmetry check
+.venv/bin/python connectome/asymmetry_check.py
+
+# Synthetic stimuli contact sheet & front-end response plots
+.venv/bin/python -m sim.stimuli
+.venv/bin/python -m fly.frontend_report
+
+# Held-out Gate G2 evaluation & plots
+.venv/bin/python -m fly.heldout
+
+# Shuffle control summary, histogram, and Phase II demo clip
+.venv/bin/python -m fly.shuffle
+.venv/bin/python -m fly.shuffle_figure
+.venv/bin/python -m demo.phase2_demo
+```
+
+### 3. Generate Episode Manifest & Test Simulator Physics
+```bash
+# Verify PyBullet + gym-pybullet-drones environment
+.venv/bin/python sim/env_check.py
+
+# Generate simulator episode geometry report & contact sheet
+.venv/bin/python -m sim.episodes
+
+# Regenerate disjoint seed manifest (logs/seed_sets.json)
+.venv/bin/python -c "from sim.seeds import save_seed_manifest; save_seed_manifest()"
+```
+
+### 4. Run Data-Efficiency & Robustness Evaluation Sweeps (`eval.run_sweep`)
+`eval.run_sweep` caches rendered PyBullet episodes in `sim/cache/`, calibrates `<= 5%` FA thresholds on `shared_no_dodge_threshold_set`, evaluates the real fly circuit and shuffled fly circuits, trains `SmallCNN` across budgets & seeds, runs all 5×3 robustness shifts, and saves CSVs + plots (`logs/data_efficiency.csv`, `logs/robustness.csv`, `logs/sim_shuffle_results.csv`, `logs/final_summary.json`, `notebooks/figures/data_efficiency.png`, `notebooks/figures/robustness_heatmap.png`).
+
+- **Quick local smoke sweep** (fast sanity check on 10 episodes, 1 seed, 2 shuffles):
+  ```bash
+  .venv/bin/python -m eval.run_sweep --budgets 10 --seeds 1 --n-shuffles 2 --max-epochs 3
+  ```
+- **Full local sweep (CPU, SmallCNN across 10–1,000 episodes × 5 seeds + 20 shuffles):**
+  ```bash
+  .venv/bin/python -m eval.run_sweep --budgets 10 30 100 300 1000 --seeds 5 --workers 4
+  ```
+  *(Note: First run renders ~1,280 PyBullet episodes into `sim/cache/`, which takes ~20–25 min on 4 CPU workers; subsequent runs reuse the cache.)*
+- **Full sweep on Colab A100 (includes ImageNet-pretrained `ResNet18Temporal`):**
+  ```bash
+  python -m eval.run_sweep --budgets 10 30 100 300 1000 --seeds 5 --include-resnet --device cuda --workers 8
+  ```
+  *(Note: `torchvision` is not installed in the local `.venv`; `--include-resnet` requires an environment with `torchvision`.)*
+
+### 5. Run the Phase 13 Side-by-Side Race Demo
+Runs the fixed-seed scripted race sequence (`RACE_SEQUENCE`) in closed-loop PyBullet (`CtrlAviary` + `DSLPIDControl`), loads `logs/checkpoints/cnn_from_scratch_b100_s0.pt` if present (or falls back cleanly for smoke testing), and generates `notebooks/figures/race_demo_still.png`, `race_demo.mp4`, and `race_demo.gif`:
+```bash
+.venv/bin/python -m demo.race_demo
+```
+
+---
+
+## Declared Simplifications & Limitations
+
+1. **Partial Giant Fiber pathway:** LPLC2 + LC4 supply ~20% of each Giant Fiber's total FlyWire input synapses; other visual/mechanosensory pathways are excluded.
+2. **Transmitter resolution:** Per-neuron experimental labels (`known_nt`) give ACh for all 293 connections; per-connection automated predictions disagree and were not used.
+3. **Left/right asymmetry:** Right GF receives 27% more synapses from LPLC2/LC4 (1,053 vs 832); compensated via a pre-registered per-side gain ratio (`a = 1.0266`).
+4. **Coarse visual resolution:** The fly front end downsamples frames to a 12×12 (5°/cell) grid, limiting detection of small approaching objects until ~0.2–0.4 s before impact.
+5. **Single brain & fixed-hover planning:** Connectome data comes from one FlyWire specimen (v783); open-loop episode generation holds the drone fixed before trigger to prevent hover jitter.
+
+---
+
+## Key References
+
+- Dorkenwald et al. (2024). *Neuronal wiring diagram of an adult brain.* Nature (FlyWire v783).
+- Shiu et al. (2024). *A Drosophila computational brain model reveals sensorimotor processing.* Nature (LIF parameters).
+- Klapoetke et al. (2017). *Ultra-selective looming detection from radial motion opponency in Drosophila.* Nature (LPLC2).
+- von Reyn et al. (2014). *A spike-timing mechanism for action selection.* Nature Neuroscience (Giant Fiber escape timing).
+- Lappalainen et al. (2024). *Connectome-constrained networks predict neural activity across the fly visual system.* Nature (`flyvis`).
