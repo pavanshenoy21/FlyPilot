@@ -1,0 +1,94 @@
+"""Tests for Phase 9: closed-loop drone wrapper, sidestep primitive, controllers, and scorer."""
+
+from __future__ import annotations
+
+import numpy as np
+
+from fly.circuit import load_circuit
+from fly.circuit import run as circuit_run
+from sim.closed_loop import (
+    SIDESTEP_M,
+    ClosedLoopEnv,
+    StreamingFlyController,
+    make_real_fly_controller,
+    make_shuffled_fly_controller,
+    score_episode,
+    sidestep_target,
+    sidestep_velocity,
+)
+from sim.episodes import DRONE_POS, Renderer, plan_episode
+from sim.seeds import smoke_test_specs
+
+
+def test_sidestep_target_and_velocity():
+    left_end = sidestep_target(1.0, "left")
+    right_end = sidestep_target(1.0, "right")
+    assert np.isclose(left_end[1] - DRONE_POS[1], SIDESTEP_M)
+    assert np.isclose(right_end[1] - DRONE_POS[1], -SIDESTEP_M)
+    assert np.allclose(sidestep_target(0.0, "left"), DRONE_POS)
+    assert sidestep_velocity(0.05, "left")[1] > 0.0
+    assert sidestep_velocity(0.05, "right")[1] < 0.0
+    assert np.allclose(sidestep_velocity(1.0, "left"), 0.0)
+
+
+def test_streaming_fly_controller_matches_batch_run():
+    c = load_circuit()
+    gain = {"left": 5.477793606312598, "right": 5.772903996463426}
+    r = Renderer()
+    try:
+        ep = r.render(plan_episode("approaching", 70002, subset="off_centre"))
+    finally:
+        r.close()
+
+    batch = circuit_run(c, ep.frames, gain)
+    assert batch.trigger_ms is not None
+
+    ctrl = StreamingFlyController(c, gain)
+    trig_frame, trig_side = None, None
+    for idx, frame in enumerate(ep.frames):
+        t, s = ctrl.step(frame)
+        if t and trig_frame is None:
+            trig_frame, trig_side = idx, s
+
+    assert trig_frame == int(batch.trigger_ms // (1000.0 / 30.0))
+    assert trig_side == batch.threat_side
+
+
+def test_score_episode_scripted_cases():
+    plan = plan_episode("approaching", 60000, subset="off_centre")
+    expected_dodge = "right" if plan.params["path_side"] == "left" else "left"
+    wrong_threat = expected_dodge  # dodge_side becomes path_side -> wrong
+
+    ok = score_episode(plan, True, 1.0, plan.params["path_side"], False, 0.25)
+    assert ok.dodge_success is True
+    assert ok.dodge_side == expected_dodge
+
+    bad_side = score_episode(plan, True, 1.0, wrong_threat, False, 0.25)
+    assert bad_side.dodge_success is False
+
+    crashed = score_episode(plan, True, 1.0, plan.params["path_side"], True, -0.02)
+    assert crashed.dodge_success is False
+
+    pass_plan = plan_episode("passing", 60010)
+    fa = score_episode(pass_plan, True, 1.0, "left", False, 0.5)
+    assert fa.dodge_success is False
+    clean_pass = score_episode(pass_plan, False, None, None, False, 0.5)
+    assert clean_pass.dodge_success is True
+
+
+def test_closed_loop_smoke_real_and_shuffled_consecutive_episodes():
+    specs = smoke_test_specs()[:2]
+    # Also verify two consecutive episodes with identical radius_m don't crash or fail body reset
+    p0 = plan_episode(specs[0].kind, specs[0].seed, subset=specs[0].subset)
+    p1 = plan_episode(specs[1].kind, specs[1].seed, subset=specs[1].subset)
+    real_ctrl = make_real_fly_controller()
+    shuf_ctrl = make_shuffled_fly_controller(wiring_seed=0)
+    env = ClosedLoopEnv()
+    try:
+        for p in (p0, p0, p1):
+            r1 = env.run_episode(p, real_ctrl)
+            r2 = env.run_episode(p, shuf_ctrl)
+            assert np.isfinite(r1.min_clearance_m)
+            assert np.isfinite(r2.min_clearance_m)
+    finally:
+        env.close()

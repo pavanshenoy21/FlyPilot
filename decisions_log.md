@@ -122,12 +122,17 @@ Format: date · decision · reason · who decided.
     - *Side label: OPEN.* Both `image_side_start` and `path_side` are stored; they disagree on 251 of 500 approaching plans. The rule is decided in 8.2, before any model runs.
     *Decided by:* Claude, for Pavan's review at Gate G4.
 
-32. **Dodge-side rule and the off-centre / head-on split (Phase 8.2): PROPOSED, awaiting Pavan.**
-    - *Option 1 (Claude's recommendation):* score the dodge by the side the object hits (`path_side`). Off-centre = |lateral offset| >= 0.3 x (object radius + drone radius); head-on <= 0.1 x (either side correct); in between not scored.
-    - *Option 2:* generate approaching episodes so the object comes from the side it hits; image side and hit side then always agree.
-    - *Evidence* (`logs/episode_side_checks.json`): with a 0.3 m sidestep, away-from-hit clears about 99% and the wrong way about 4%, in both options. The hit side is given by the image position only 75% of the time at 200 ms in option 1 (100% in option 2), but by the drift direction 100% in both.
-    - Pavan's "continue" after the 8.1 question was first read as choosing option 1; corrected to "proposed" because no option was named and these checks came after.
-    *Decided by:* pending (Pavan).
+32. **Dodge-side rule and the off-centre / head-on split (Phase 8.2–8.5): LOCKED (Option 1).**
+    - *Option 1 (selected):* score the dodge by the side the object hits (`path_side`). Off-centre = |lateral offset| >= 0.3 x (object radius + drone radius); head-on <= 0.1 x (either side correct); in between not scored.
+    - *Option 2 (not selected):* generate approaching episodes so the object comes from the side it hits.
+    - *Evidence* (`logs/episode_side_checks.json`): with a 0.3 m sidestep, away-from-hit clears about 99% and the wrong way about 4%.
+    *Decided by:* Pavan (2026-11-25), confirming Option 1.
+
+33. **Gate G4 — `configs/prereg.yaml` frozen (Phase 8.3–8.5, 2026-11-25).**
+    - Disjoint seed sets (`sim/seeds.py`, `logs/seed_sets.json`): fly calibration (10000–10029), CNN training pool (20000–20999, nested 10/30/100/300/1000), validation (30000–30059), shared no-dodge threshold set (40000–40099), test (50000–50179: 150 main + 30 head-on), smoke test (60000–60019).
+    - CNN grid (`lr` in `[1e-4, 3e-4, 1e-3]`, `wd` in `[1e-4, 1e-2]`, 5-fold CV for 10/30, `frame_size=[128, 128]`, ResNet-18 `temporal_head=gru`).
+    - Robustness severities: `lower_contrast=[0.7, 0.4, 0.2]`, `pixel_noise=[0.03, 0.08, 0.15]`, `motion_blur=[3, 5, 9]`, `new_background_texture=[0.15, 0.35, 0.60]`, `non_approaching_distractors=[1, 2, 3]`.
+    *Decided by:* Pavan & Agent (2026-11-25).
 
 ## Still open from earlier planning (see `06_open_items.md`)
 

@@ -13,5 +13,8 @@ FlyPilot_EL_Phase1.pptx
 # Large downloaded FlyWire data (Phase 2B)
 connectome/data/raw/
 
+# Rendered episode cache (Phase 8.4)
+sim/cache/
+
 # Python bytecode
 __pycache__/

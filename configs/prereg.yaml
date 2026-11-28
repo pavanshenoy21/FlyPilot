@@ -8,9 +8,9 @@
 #   tbd:     not yet decided; must be filled before G4. Never guess a value to fill a tbd.
 
 meta:
-  status: draft
-  frozen: false
-  frozen_at: null          # set at Gate G4
+  status: frozen
+  frozen: true
+  frozen_at: 2026-11-25          # Gate G4 frozen after Decision 32 (Option 1)
   hypothesis: >
     For looming-dodge, the real connectome wiring beats shuffled wiring, and matches or
     beats a from-scratch CNN on early warning, data efficiency and robustness,
@@ -57,7 +57,7 @@ fly:
     vertical: dorsal_lobula_is_up                                 # checked from FlyWire coordinates
     horizontal_main: anterior_lobula_is_frontal                   # ASSUMPTION (two optic chiasms)
     horizontal_sensitivity_check: flipped                         # reported alongside, never swapped in after results
-    receptive_field_size: tbd                                     # Phase 6, from published LPLC2 / LC4 sizes 3B: connectome positions are extractable (sampled lobula synapse centroids); angular calibration still to do
+    receptive_field_size: radius_2_cells_10_deg                   # 2.0 cells * 5.0 deg/cell = 10 deg radius (~20 deg diameter, Klapoetke et al. 2017)
   direction_rule: first_giant_fiber_to_spike_gives_threat_side_dodge_opposite   # locked: decision 5
   trigger: first_giant_fiber_spike                                # locked: decision 21
   left_right_asymmetry:                                           # decisions_log 14, approved at Gate G1 (2026-11-07)
@@ -134,24 +134,24 @@ cnn:
     frames_in_window: 6
     frame_stride_within_window: 3        # about 0.5 s of history
   input: full_greyscale_frame            # locked: decision 13
-  frame_size: tbd                        # tbd: 128x128 proposed (square; library camera is 60-degree, aspect 1.0)
+  frame_size: [128, 128]                 # matches episodes.camera.size_px
   outputs: [dodge_trigger, left_right]   # locked: decision 13
   from_scratch:
     architecture: small_cnn              # locked: decision 13 (layer counts fixed in Phase 10, before training)
   resnet18_temporal:                     # locked: decision 15
     backbone: resnet18_imagenet_frozen
     per_frame_input: greyscale_copied_to_3_channels
-    temporal_head: tbd                   # tbd: 1d_conv or gru, chosen in Phase 10 before training
+    temporal_head: gru                   # 1-layer GRU over 6 x 512 frame features
   tuning:                                # locked: decision 16
     grid:
-      learning_rates: tbd                # tbd: three values
-      weight_decays: tbd                 # tbd: two values
+      learning_rates: [1.0e-4, 3.0e-4, 1.0e-3]
+      weight_decays: [1.0e-4, 1.0e-2]
     early_stopping: true
     validation_fraction: 0.20            # taken from inside each training budget
     small_budget_rule:
       budgets: [10, 30]
       method: one_fixed_setting_with_k_fold_cross_validation
-      k: tbd
+      k: 5
     frozen_after_selection: true
 
 episodes:                  # locked: decision 19
@@ -182,9 +182,9 @@ episodes:                  # locked: decision 19
   field_of_view:
     max_start_bearing_deg: 27              # start position redrawn until |azimuth| and |elevation| <= 27 (view is +-30)
   floor_clearance_m: 0.05                 # sphere bottom stays this far above the floor for the whole path (redrawn otherwise)
-  threat_side: path_side                 # PROPOSED, awaiting Pavan (decisions_log 32): the side of the drone the object hits; correct dodge = the other way
+  threat_side: path_side                 # locked: Decision 32 (Option 1, 2026-11-25): the side of the drone the object hits; correct dodge = the other way
   threat_side_note: image_side_start is also stored; it disagrees with path_side on about half of approaching episodes (8.1 check)
-  subsets:                               # PROPOSED with threat_side; approaching only; by where the path hits the drone, relative to (object radius + drone radius)
+  subsets:                               # locked: Decision 32 (Option 1); approaching only; by where the path hits the drone, relative to (object radius + drone radius)
     measure: abs(lateral_offset_m) / (radius_m + drone_radius_m)   # lateral offset of the path's closest point, + = left
     off_centre_min_fraction: 0.3         # main test set: a correct side exists (dodge away from path_side)
     head_on_max_fraction: 0.1            # head-on subset, reported separately: either side counts as correct
@@ -196,11 +196,12 @@ episodes:                  # locked: decision 19
     either_side_counts_as_correct: true
   angle_thresholds: replaced by subsets (8.2) - the split is by where the object hits, not by the angle it comes from
   disjoint_seed_sets:
-    fly_calibration: {count: 30, seeds: tbd}
-    cnn_training_pool: {sizes: [10, 30, 100, 300, 1000], seeds: tbd}
-    shared_no_dodge_threshold_set: {count: 100, seeds: tbd}   # approximate, exact count fixed in Phase 8
-    validation: {seeds: tbd}
-    test: {count: tbd, seeds: tbd}
+    fly_calibration: {count: 30, seeds: [10000, 10029]}          # 10 off_centre, 10 passing, 10 receding
+    cnn_training_pool: {sizes: [10, 30, 100, 300, 1000], seeds: [20000, 20999]}
+    shared_no_dodge_threshold_set: {count: 100, seeds: [40000, 40099]}   # 50 passing, 50 receding
+    validation: {count: 60, seeds: [30000, 30059]}               # 20 off_centre, 20 passing, 20 receding
+    test: {count: 180, seeds: [50000, 50179]}                    # 150 main (50 each) + 30 head_on
+    smoke_test: {count: 20, seeds: [60000, 60019]}               # Phase 9 closed-loop smoke test
 
 simulator:                 # from Phase 1C smoke test
   engine: gym-pybullet-drones
@@ -227,7 +228,12 @@ evaluation:
     train_and_calibrate_on: clean_only
     conditions: [lower_contrast, pixel_noise, motion_blur, new_background_texture, non_approaching_distractors]
     severities_per_condition: 3
-    severity_values: tbd                 # tbd: numeric levels, set in Phase 8
+    severity_values:
+      lower_contrast: [0.7, 0.4, 0.2]
+      pixel_noise: [0.03, 0.08, 0.15]
+      motion_blur: [3, 5, 9]
+      new_background_texture: [0.15, 0.35, 0.60]
+      non_approaching_distractors: [1, 2, 3]
   extras_if_time: [low_res_cnn_check, flyvis_front_end_variant]   # reported separately, never mixed in
 
 race_demo:                 # locked: decision 25

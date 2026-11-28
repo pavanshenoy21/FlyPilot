@@ -510,3 +510,29 @@ What this means:
 **Checks:** whole suite 168 passed; ruff clean.
 
 **Next:** Pavan chooses option 1 or 2 (decisions_log 32). Then 8.3, disjoint seed sets.
+
+
+## 2026-11-25 — Phases 8.3–13 implementation complete (Gate G4 frozen; closed-loop, CNN/ResNet, eval & race harness built)
+
+**Done**
+- **Phase 8.3–8.5 (Gate G4):**
+  - Pavan confirmed Decision 32 (Option 1: score by `path_side`).
+  - `sim/seeds.py`: disjoint seed sets (`fly_calibration`, nested `cnn_training_pool`, `validation`, `shared_no_dodge_threshold_set`, `test`, `smoke_test`) saved to `logs/seed_sets.json`.
+  - `sim/cache.py`: compressed `.npz` episode disk cache keyed by `GENERATOR_VERSION` + SHA-256 hash of `episodes` config (`sim/cache/` gitignored).
+  - `configs/prereg.yaml`: all `tbd` fields filled and `meta.frozen: true` (`2026-11-25`).
+- **Phase 9 (Closed-loop drone):**
+  - `sim/closed_loop.py`: `ClosedLoopEnv` (`CtrlAviary` + `DSLPIDControl` at 240 Hz, 30 fps camera), `sidestep_target()` (0.35 m cosine ramp over 0.45 s), `StreamingFlyController`, `score_episode()`.
+- **Phase 10 (CNN & ResNet-18 baselines):**
+  - `models/window.py`: 6-frame sliding window extractor (`stride=3`).
+  - `models/cnn.py`: `SmallCNN` + `TorchWindowController`.
+  - `models/resnet_temporal.py`: `ResNet18Temporal` (frozen ResNet-18 + 1-layer GRU; offline fallback backbone for unit tests when `torchvision` is absent).
+  - `models/train.py`: pre-registered grid search + 5-fold CV for budgets 10/30 + early stopping.
+- **Phase 11–13 (Evaluation, robustness & race demo):**
+  - `eval/threshold.py`, `eval/metrics.py`, `eval/shifts.py`, `eval/plots.py`, `eval/run_sweep.py`.
+  - `demo/race_demo.py`: fixed-seed scripted race runner (`hit_drone_is_out=true`) and summary figure.
+
+**Verification fixes (2026-11-26)**
+- `sim/closed_loop.py`: fixed `StreamingFlyController.step()` to maintain stateful Reichardt `low_pass` (`self._delayed`), now matching `fly.circuit.run()` frame-by-frame; fixed `ClosedLoopEnv.run_episode()` to clear `self.body`/`self._radius` after `env.reset()` (eliminating `Remove body failed` warnings) and upgraded sidestep feedforward velocity (`SIDESTEP_M=0.45`, `SIDESTEP_DURATION_S=0.20`, `SIDESTEP_VEL_MPS=8.0`).
+- `models/train.py`: replaced eager tensor concatenation with lazy `EpisodeWindowDataset` (`uint8` frame buffer + batched validation `_eval_loss`) to prevent RAM/VRAM OOM on 300–1,000 episode budgets.
+- `eval/threshold.py` & `eval/run_sweep.py`: added batched `max_trigger_probs`, binary-search `find_fly_threshold_gain` on `shared_no_dodge_threshold_set` (`<= 5%` FA, applied to real and shuffled fly circuits too), and deduplicated robustness shift generation across models.
+- `demo/race_demo.py`: added `record_race_video()` producing `notebooks/figures/race_demo.mp4` and `.gif` with Giant Fiber `Vm` trace overlay.
