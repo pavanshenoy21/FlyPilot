@@ -3,7 +3,9 @@
 Implements configs/prereg.yaml -> cnn.tuning:
   - grid: lr in [1e-4, 3e-4, 1e-3], wd in [1e-4, 1e-2]
   - early stopping on 20% internal validation split
-  - small-budget rule (10, 30): fixed setting (lr=3e-4, wd=1e-4) with 5-fold CV
+  - small-budget rule (10, 30): fixed setting (lr=3e-4, wd=1e-4) with 5-fold CV. The folds are
+    stratified by episode kind and only choose the number of epochs (median best epoch); the model
+    is then trained on all N episodes for that many epochs (decisions_log 35)
   - reproducible given seed
 """
 
@@ -44,7 +46,7 @@ class TrainResult:
     trainable_params: int
     best_val_loss: float
     epochs_ran: int
-    val_curve: list[float]
+    val_curve: list[float]  # budgets 10 and 30: mean over folds, up to the shortest fold
 
 
 class EpisodeWindowDataset(Dataset):
@@ -139,7 +141,7 @@ def _eval_loss(
 def _fit_one(
     make_model: Callable[[], nn.Module],
     train_eps: list[Episode],
-    val_eps: list[Episode],
+    val_eps: list[Episode] | None,
     lr: float,
     wd: float,
     seed: int,
@@ -148,6 +150,8 @@ def _fit_one(
     batch_size: int = 32,
     device: str = "cpu",
 ) -> tuple[nn.Module, float, list[float]]:
+    """Train one model. With val_eps: early stopping, best weights returned. Without: exactly
+    max_epochs epochs, final weights returned (best loss is nan, the curve empty)."""
     torch.manual_seed(seed)
     np.random.seed(seed)
     model = make_model().to(device)
@@ -156,7 +160,11 @@ def _fit_one(
     bce = nn.BCEWithLogitsLoss(reduction="none")
 
     loader = DataLoader(EpisodeWindowDataset(train_eps), batch_size=batch_size, shuffle=True)
-    val_loader = DataLoader(EpisodeWindowDataset(val_eps), batch_size=batch_size, shuffle=False)
+    val_loader = None
+    if val_eps is not None:
+        val_loader = DataLoader(
+            EpisodeWindowDataset(val_eps), batch_size=batch_size, shuffle=False
+        )
 
     best_loss = float("inf")
     best_state = {k: v.cpu().clone() for k, v in model.state_dict().items()}
@@ -177,6 +185,8 @@ def _fit_one(
             loss.backward()
             opt.step()
 
+        if val_loader is None:
+            continue
         vloss = _eval_loss(model, val_loader, bce, device)
         val_curve.append(vloss)
         if vloss < best_loss - 1e-4:
@@ -188,8 +198,20 @@ def _fit_one(
             if bad_epochs >= patience:
                 break
 
+    if val_loader is None:
+        return model, float("nan"), val_curve
     model.load_state_dict(best_state)
     return model, best_loss, val_curve
+
+
+def stratified_folds(episodes: list[Episode], k: int = SMALL_KFOLDS) -> list[list[int]]:
+    """Deal episode indices into k folds one kind at a time, so every fold gets a similar mix.
+    (A fold with no approaching episode has a near-zero loss for a model that never triggers.)"""
+    folds: list[list[int]] = [[] for _ in range(k)]
+    order = sorted(range(len(episodes)), key=lambda i: episodes[i].kind)  # stable within a kind
+    for position, i in enumerate(order):
+        folds[position % k].append(i)
+    return folds
 
 
 def train_budget(
@@ -216,27 +238,25 @@ def train_budget(
 
     if budget in SMALL_BUDGETS:
         lr, wd = SMALL_LR, SMALL_WD
-        folds = np.array_split(np.arange(budget), SMALL_KFOLDS)
         fold_losses: list[float] = []
         fold_curves: list[list[float]] = []
-        best_model: nn.Module | None = None
-        best_fold_loss = float("inf")
-        for f_idx in range(SMALL_KFOLDS):
-            val_idx = set(folds[f_idx].tolist())
+        for f_idx, fold in enumerate(stratified_folds(shuffled)):
+            val_idx = set(fold)
             tr = [shuffled[i] for i in range(budget) if i not in val_idx]
-            va = [shuffled[i] for i in range(budget) if i in val_idx]
-            m, vl, curve = _fit_one(
+            va = [shuffled[i] for i in fold]
+            _m, vl, curve = _fit_one(
                 make_model, tr, va, lr, wd, seed + f_idx, max_epochs, patience, device=device
             )
             fold_losses.append(vl)
             fold_curves.append(curve)
-            if vl < best_fold_loss:
-                best_fold_loss = vl
-                best_model = m
-        assert best_model is not None
-        final_model = best_model
+        n_epochs = round(float(np.median([int(np.argmin(c)) + 1 for c in fold_curves])))
+        final_model, _, _ = _fit_one(
+            make_model, shuffled, None, lr, wd, seed, n_epochs, patience, device=device
+        )
         best_val_loss = float(np.mean(fold_losses))
-        val_curve = fold_curves[int(np.argmin(fold_losses))]
+        shortest = min(len(c) for c in fold_curves)
+        val_curve = np.mean([c[:shortest] for c in fold_curves], axis=0).tolist()
+        epochs_ran = n_epochs
     else:
         n_val = max(1, round(VAL_FRACTION * budget))
         val_eps = shuffled[:n_val]
@@ -257,6 +277,7 @@ def train_budget(
                     val_curve = curve
         assert final_model is not None
         lr, wd = best_pair
+        epochs_ran = len(val_curve)
 
     res = TrainResult(
         model_name=model_name,
@@ -267,7 +288,7 @@ def train_budget(
         total_params=count_parameters(final_model, trainable_only=False),
         trainable_params=count_parameters(final_model, trainable_only=True),
         best_val_loss=best_val_loss,
-        epochs_ran=len(val_curve),
+        epochs_ran=epochs_ran,
         val_curve=val_curve,
     )
 

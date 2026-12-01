@@ -7,4 +7,4 @@ Visual stimuli, PyBullet drone simulation, episode caching, and closed-loop flig
 - `episodes.py` — Scripted simulator episode planner (`plan_episode`) and headless PyBullet `Renderer`; handles `off_centre`, `head_on`, `between` subsets and `path_side` labels. Run `.venv/bin/python -m sim.episodes`.
 - `seeds.py` — Disjoint seed splits (`fly_calibration`, nested `cnn_training_pool` 10–1000, `validation`, `shared_no_dodge_threshold_set`, `test`, `smoke_test`) saved to `logs/seed_sets.json`.
 - `cache.py` — Compressed `.npz` episode disk cache under `sim/cache/` (gitignored), keyed by `GENERATOR_VERSION` + SHA-256 of the `episodes` block in `configs/prereg.yaml`.
-- `closed_loop.py` — 240 Hz PyBullet `ClosedLoopEnv` (`CtrlAviary` + `DSLPIDControl`), fixed sidestep trajectory (`sidestep_target`, `sidestep_velocity`), stateful `StreamingFlyController`, and `score_episode()`.
+- `closed_loop.py` — 240 Hz PyBullet `ClosedLoopEnv` (`CtrlAviary` + `DSLPIDControl`), fixed sidestep setpoint (`sidestep_target`), stateful `StreamingFlyController`, and `score_episode()`.

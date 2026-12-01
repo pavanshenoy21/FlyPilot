@@ -14,21 +14,17 @@ from sim.closed_loop import (
     make_shuffled_fly_controller,
     score_episode,
     sidestep_target,
-    sidestep_velocity,
 )
 from sim.episodes import DRONE_POS, Renderer, plan_episode
 from sim.seeds import smoke_test_specs
 
 
-def test_sidestep_target_and_velocity():
+def test_sidestep_target():
     left_end = sidestep_target(1.0, "left")
     right_end = sidestep_target(1.0, "right")
     assert np.isclose(left_end[1] - DRONE_POS[1], SIDESTEP_M)
     assert np.isclose(right_end[1] - DRONE_POS[1], -SIDESTEP_M)
     assert np.allclose(sidestep_target(0.0, "left"), DRONE_POS)
-    assert sidestep_velocity(0.05, "left")[1] > 0.0
-    assert sidestep_velocity(0.05, "right")[1] < 0.0
-    assert np.allclose(sidestep_velocity(1.0, "left"), 0.0)
 
 
 def test_streaming_fly_controller_matches_batch_run():
@@ -90,5 +86,55 @@ def test_closed_loop_smoke_real_and_shuffled_consecutive_episodes():
             r2 = env.run_episode(p, shuf_ctrl)
             assert np.isfinite(r1.min_clearance_m)
             assert np.isfinite(r2.min_clearance_m)
+    finally:
+        env.close()
+
+
+class _Scripted:
+    """Triggers at a chosen frame (never, if None)."""
+
+    def __init__(self, at: int | None, threat: str = "left"):
+        self.at, self.threat = at, threat
+
+    def reset(self) -> None:
+        self.i = -1
+
+    def step(self, frame):
+        self.i += 1
+        on = self.at is not None and self.i >= self.at
+        return on, self.threat if on else None
+
+
+def test_drone_that_never_dodges_is_hit_on_every_approaching_smoke_episode():
+    env = ClosedLoopEnv()
+    try:
+        for sp in smoke_test_specs()[:10]:
+            plan = plan_episode(sp.kind, sp.seed, subset=sp.subset)
+            assert env.run_episode(plan, _Scripted(None)).crashed, sp.seed
+    finally:
+        env.close()
+
+
+def test_sidestep_keeps_the_drone_upright_and_ends_one_step_sideways():
+    env = ClosedLoopEnv()
+    states = []
+    step = env.env.step
+
+    def recording_step(action):
+        out = step(action)
+        states.append(out[0][0].copy())
+        return out
+
+    env.env.step = recording_step
+    try:
+        for threat, sign in (("right", 1.0), ("left", -1.0)):
+            states.clear()
+            plan = plan_episode("receding", 60015)
+            env.run_episode(plan, _Scripted(0, threat))
+            s = np.array(states)
+            assert np.degrees(np.abs(s[:, 7:9])).max() < 45.0  # roll and pitch
+            assert np.abs(s[:, 2] - DRONE_POS[2]).max() < 0.1  # keeps its height
+            assert np.isclose(s[-1, 1], sign * SIDESTEP_M, atol=0.08)
+            assert np.abs(s[:, 1]).max() < SIDESTEP_M + 0.08
     finally:
         env.close()

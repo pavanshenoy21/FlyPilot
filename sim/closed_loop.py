@@ -33,9 +33,12 @@ from sim.episodes import (
 
 PHYSICS_HZ = 240
 STEPS_PER_FRAME = PHYSICS_HZ // int(FPS)  # 8
+# Dodge manoeuvre (INTERIM, awaiting Pavan: decisions_log 34). A position setpoint only: an earlier
+# 8 m/s velocity feed-forward rolled the CF2X past 180 degrees and put it on the floor. This version
+# stays upright but is slow (about 4 cm of sideways movement 0.3 s after the trigger).
 SIDESTEP_M = 0.45
 SIDESTEP_DURATION_S = 0.20
-SIDESTEP_VEL_MPS = 8.0
+AFTER_CLOSEST_APPROACH_S = 0.5  # approaching episodes are flown on until the object has gone past
 
 
 class Controller(Protocol):
@@ -48,6 +51,13 @@ class Controller(Protocol):
         Returns (triggered, threat_side) where threat_side is 'left' or 'right'.
         """
         ...
+
+
+def trigger_delay_s(controller: Controller) -> float:
+    """Time from the arrival of the triggering frame to the trigger itself. The fly circuit reports
+    its first giant-fiber spike inside the frame period; a controller without the attribute (the
+    CNNs) decides the moment the frame arrives (compute time ignored)."""
+    return float(getattr(controller, "trigger_delay_s", 0.0))
 
 
 class StreamingFlyController:
@@ -67,15 +77,17 @@ class StreamingFlyController:
         self._prev_grid: np.ndarray | None = None
         self._delayed: np.ndarray | None = None
         self._alpha = float(np.exp(-1000.0 / (FRONTEND_FPS * TAU_DELAY_MS)))
-        self._triggered = False
-        self._threat_side: str | None = None
+        self.reset()
 
     def reset(self) -> None:
         self.net.reset()
         self._prev_grid = None
         self._delayed = None
         self._triggered = False
-        self._threat_side = None
+        self._threat_side: str | None = None
+        self.trigger_delay_s = 0.0
+        self.gf_v: list[tuple[float, float]] = []  # (left, right) mV after every LIF step
+        self.gf_spike_steps: dict[str, list[int]] = {"left": [], "right": []}
 
     def step(self, frame: np.ndarray) -> tuple[bool, str | None]:
         grid = coarse_grid(frame[None, ...])[0].astype(np.float64)
@@ -108,9 +120,15 @@ class StreamingFlyController:
         gf_left = self.circuit.gf_idx["left"]
         gf_right = self.circuit.gf_idx["right"]
 
-        for _ in range(self.steps_per_frame):
+        for k in range(self.steps_per_frame):
             spikes = self.net.step(i_ext)
+            self.gf_v.append((float(self.net.v[gf_left]), float(self.net.v[gf_right])))
+            for side, idx in (("left", gf_left), ("right", gf_right)):
+                if spikes[idx]:
+                    self.gf_spike_steps[side].append(len(self.gf_v) - 1)
             if not self._triggered:
+                if spikes[gf_left] or spikes[gf_right]:
+                    self.trigger_delay_s = k * self.p.dt_ms / 1000.0
                 if spikes[gf_left] and spikes[gf_right]:
                     self._triggered = True
                     self._threat_side = "left"  # deterministic tie-break (matches min(fired))
@@ -157,19 +175,6 @@ def sidestep_target(
     target = start_pos.copy()
     target[1] += sign * distance_m * frac
     return target
-
-
-def sidestep_velocity(
-    t_since_trigger: float,
-    dodge_side: str,
-    duration_s: float = SIDESTEP_DURATION_S,
-    vel_mps: float = SIDESTEP_VEL_MPS,
-) -> np.ndarray:
-    """Feedforward lateral velocity impulse during the initial sidestep window."""
-    if t_since_trigger >= duration_s:
-        return np.zeros(3)
-    sign = 1.0 if dodge_side == "left" else -1.0
-    return np.array([0.0, sign * vel_mps, 0.0])
 
 
 @dataclass(frozen=True)
@@ -278,6 +283,11 @@ class ClosedLoopEnv:
         vel = (plan.pos[1] - plan.pos[0]) * FPS if len(plan.pos) > 1 else np.zeros(3)
         reach = plan.params["radius_m"] + plan.params["drone_radius_m"]
         n_frames = len(plan.times_s)
+        if plan.kind == "approaching":
+            # The recorded frames stop just before the nominal contact. The flight must not: a drone
+            # that has only delayed the contact, or has not moved at all, still has to be hit.
+            end_s = plan.params["closest_approach_s"] + AFTER_CLOSEST_APPROACH_S
+            n_frames = max(n_frames, int(np.ceil(end_s * FPS)))
         total_steps = n_frames * STEPS_PER_FRAME
 
         triggered = False
@@ -301,33 +311,33 @@ class ClosedLoopEnv:
                 trig, side = controller.step(frame)
                 if trig and not triggered:
                     triggered = True
-                    trigger_s = t
+                    trigger_s = t + trigger_delay_s(controller)
                     threat_side = side
                     dodge_side = "right" if side == "left" else "left"
 
-            if triggered and dodge_side is not None:
-                dt_trig = t - trigger_s
-                target_pos = sidestep_target(dt_trig, dodge_side)
-                target_vel = sidestep_velocity(dt_trig, dodge_side)
+            if dodge_side is not None and t >= trigger_s:
+                target_pos = sidestep_target(t - trigger_s, dodge_side)
             else:
                 target_pos = DRONE_POS
-                target_vel = np.zeros(3)
 
             state = self.env._getDroneStateVector(0)
             rpm, _, _ = self.ctrl.computeControlFromState(
                 control_timestep=1.0 / PHYSICS_HZ,
                 state=state,
                 target_pos=target_pos,
-                target_vel=target_vel,
             )
             obs, *_ = self.env.step(rpm[None, :])
             state = obs[0]
 
             eye_pos = state[:3] + np.array([0.0, 0.0, CAMERA_UP_M])
-            clearance = float(np.linalg.norm(eye_pos - obj_pos) - reach)
+            t_now = (step_idx + 1) / PHYSICS_HZ  # the drone state is after this step
+            clearance = float(np.linalg.norm(eye_pos - (p0 + vel * t_now)) - reach)
             min_clearance = min(min_clearance, clearance)
             if clearance <= 0.0:
                 crashed = True
+                if trigger_s is not None and trigger_s > t_now:  # hit before the spike happened
+                    triggered, trigger_s, threat_side = False, None, None
+                break
 
         return score_episode(plan, triggered, trigger_s, threat_side, crashed, min_clearance)
 

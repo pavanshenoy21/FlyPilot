@@ -540,3 +540,21 @@ What this means:
 **Documentation updated (2026-11-28)**
 - Added root `README.md` with project overview, architecture, verified Gate G1–G4 status, repo map, setup, and complete run instructions (tests, Phase 1–7 reproduction, `eval.run_sweep` local/Colab, `demo.race_demo`, limitations, and citations).
 - Updated folder READMEs (`configs/`, `connectome/`, `sim/`, `fly/`, `models/`, `eval/`, `demo/`, `tests/`, `logs/`, `notebooks/`) and `docs/08_project_guide.md` to reflect all implemented files and current commands.
+
+## 2026-12-01 — Review and bug fixes for Phases 8.3-13
+
+**Fixed** (each checked by reproducing it first, on smoke-test and race seeds or made-up scores; no model was run on the test set during this review)
+- Closed loop: the sidestep flipped the drone into the floor (decisions_log 34, interim fix).
+- Closed loop: approaching episodes ended before contact, so a drone that did nothing could count as not crashed. Flight now continues 0.5 s past closest approach and stops at the first hit.
+- Robustness: the distractor shift crashed at severity 2 and 3 on 11 of 20 real-length episodes (arguments of `make_receding` in the wrong order). A full sweep would have stopped there, after all the training.
+- Thresholds: CNN thresholds were limited to a fixed list; a model with low outputs lost sensitivity and a confident one could never trigger.
+- Fly TTC was credited from the frame's arrival, not the spike.
+- Sweep: head-on set evaluated only for the real fly; no shuffle rank or p-value; seeds with no hit dropped from the CNN mean; results written only at the end.
+- Training: small-budget model selection (decisions_log 35).
+- Race demo: used an untrained or uncalibrated CNN (threshold 0.5) and the synthetic-set fly gain; the giant-fiber trace was sampled once per frame, hiding spikes.
+- Cache files are written atomically; robustness heatmaps share one colour scale and include the clean baseline and false alarms.
+- README's "smoke sweep" command ran on the test set; `--smoke` now uses the smoke-test episodes.
+
+**Not fixed, open:** decisions_log 34, 36, 37. Closed-loop dodge success and crash rate are not part of `eval.run_sweep`. The committed `race_demo*` figures come from an untrained CNN and the broken sidestep: they are not results.
+
+**Checks:** whole suite 197 passed (8 new); ruff clean.

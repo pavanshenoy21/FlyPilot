@@ -62,7 +62,8 @@ def apply_shift(ep: Episode, condition: str, severity: float, seed: int = 0) -> 
             if d % 2 == 0:
                 stim = make_passing(r_m, dist_m, dur_s, y_m=y_m, direction=1 if d == 0 else -1)
             else:
-                stim = make_receding(r_m, dist_m, float(drng.uniform(1.5, 3.0)), dur_s, x_m=y_m)
+                speed = float(drng.uniform(1.5, 3.0))
+                stim = make_receding(r_m, speed, dur_s, start_m=dist_m, x_m=y_m)
             # Composite dark distractor sphere onto episode frames
             d_frames = stim.frames[:t_len]
             # Normalize background of synthetic stimulus (~0.85) so only dark disc is overlaid

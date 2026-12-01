@@ -134,6 +134,25 @@ Format: date · decision · reason · who decided.
     - Robustness severities: `lower_contrast=[0.7, 0.4, 0.2]`, `pixel_noise=[0.03, 0.08, 0.15]`, `motion_blur=[3, 5, 9]`, `new_background_texture=[0.15, 0.35, 0.60]`, `non_approaching_distractors=[1, 2, 3]`.
     *Decided by:* Pavan & Agent (2026-11-25).
 
+## 2026-12-01
+
+34. **OPEN: the dodge manoeuvre.** The Phase 9 sidestep added an 8 m/s velocity feed-forward. It rolled the drone past 180 degrees and left it on the floor about 1 m away. **Interim fix:** the feed-forward is removed (0.45 m position setpoint, 0.20 s ramp): upright, height held, but only about 0.8 cm sideways at 0.2 s and 4 cm at 0.3 s. The fly's warnings on smoke-test episodes were about 20-290 ms, so closed-loop dodges will mostly fail with this. The 8.2 side checks assumed an instantaneous sidestep. To be decided by Pavan before any closed-loop result is reported.
+
+35. **Small-budget CNN training (budgets 10, 30), proposed.** The old code kept the model of the fold with the lowest validation loss; a fold with no approaching episode wins that with a model that never triggers. Now: folds stratified by kind, CV gives the median best epoch, the model is trained on all N episodes for that many epochs. This reads prereg `small_budget_rule`, which does not say how the final model is chosen.
+    *Decided by:* Claude, for Pavan's review. No sweep results existed.
+
+36. **OPEN: how the fly's evaluation gain is set.** prereg `simulator_recalibration` (decision 26) says the gain is re-tuned on 30 simulator episodes. The sweep does not do this: it sets the gain to the highest value with at most 5% false alarms on the shared no-dodge set (decision 17), and the `fly_calibration` seeds are unused. The "fly marker at 30 episodes" is not true until this is settled.
+
+37. **OPEN: misses in TTC at trigger.** The mean TTC, the match rule and the data-efficiency plot use triggered approaching episodes only (a model with no hit counts as 0). A model that catches few looms but early can then look as good as one that catches all. `ttc_mean_all_ms` (miss = 0) is now also recorded. Which one is primary must be fixed before the test set is run.
+
+38. **Measurement fixes made before any sweep result existed** (details in progress_log):
+    - TTC at trigger includes the time from frame arrival to the giant-fiber spike (0-33 ms).
+    - Each shuffled circuit uses its own Phase 7 left/right factor (decision 29), not 1.0.
+    - The CNN threshold is the most sensitive one with at most 5% false alarms (before: limited to 0.05-0.999 or off).
+    - The fly gain search is no longer capped at 2.5x the frozen gain.
+    - The match verdict says "exceeded" when a CNN lands above the fly's interval, and names the largest budget actually run.
+    *Decided by:* Claude, for Pavan's review.
+
 ## Still open from earlier planning (see `06_open_items.md`)
 
 - How to handle the differences between the abstract and the locked plan (motion front end, dodge direction, sweep sizes).

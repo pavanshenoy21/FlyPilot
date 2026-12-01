@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from sim.closed_loop import Controller
+from sim.closed_loop import Controller, trigger_delay_s
 from sim.episodes import Episode, correct_dodges
 
 
@@ -19,6 +19,7 @@ class EvalSummary:
     ttc_mean_ms: float
     ttc_median_ms: float
     ttc_ci95_ms: tuple[float, float]
+    ttc_mean_all_ms: float  # every approaching episode, a miss counting as 0 ms of warning
 
 
 def bootstrap_ci95(values: np.ndarray, seed: int = 0, n_boot: int = 2000) -> tuple[float, float]:
@@ -56,9 +57,12 @@ def evaluate_controller(controller: Controller, episodes: list[Episode]) -> Eval
 
         if ep.kind == "approaching":
             n_app += 1
+            ttc_s = None
             if trig_frame is not None and threat_side is not None:
+                ttc_s = float(ep.ttc_s[trig_frame]) - trigger_delay_s(controller)
+            if ttc_s is not None and ttc_s > 0:  # a trigger at or after impact is a miss
                 hits += 1
-                ttcs_ms.append(float(ep.ttc_s[trig_frame] * 1000.0))
+                ttcs_ms.append(ttc_s * 1000.0)
                 valid = correct_dodges(ep)
                 if valid:
                     side_n += 1
@@ -73,12 +77,13 @@ def evaluate_controller(controller: Controller, episodes: list[Episode]) -> Eval
     ttc_arr = np.asarray(ttcs_ms, dtype=np.float64)
     return EvalSummary(
         n_episodes=len(episodes),
-        hit_rate=hits / max(1, n_app),
-        false_alarm_rate=fas / max(1, n_non),
-        side_accuracy=side_ok / max(1, side_n),
+        hit_rate=hits / n_app if n_app else float("nan"),
+        false_alarm_rate=fas / n_non if n_non else float("nan"),
+        side_accuracy=side_ok / side_n if side_n else float("nan"),
         ttc_mean_ms=float(ttc_arr.mean()) if len(ttc_arr) else float("nan"),
         ttc_median_ms=float(np.median(ttc_arr)) if len(ttc_arr) else float("nan"),
         ttc_ci95_ms=bootstrap_ci95(ttc_arr),
+        ttc_mean_all_ms=float(ttc_arr.sum() / n_app) if n_app else float("nan"),
     )
 
 
@@ -88,9 +93,15 @@ def match_rule(
 ) -> str:
     """Pre-registered match rule (configs/prereg.yaml -> evaluation.match_rule):
     CNN matches the fly if its mean TTC@trigger lies within the fly's 95% interval.
+    The smallest budget that reaches the interval decides; one that lands above it is reported
+    as "exceeded", not "matched".
     """
-    lo, _hi = fly_ci95_ms
+    lo, hi = fly_ci95_ms
+    if not (np.isfinite(lo) and np.isfinite(hi)):
+        return "undetermined: the fly has no 95% interval"
     for budget in sorted(cnn_means_by_budget):
-        if np.isfinite(cnn_means_by_budget[budget]) and cnn_means_by_budget[budget] >= lo:
-            return f"matched_at_{budget}_episodes"
-    return "didn't match within 1000"
+        mean = cnn_means_by_budget[budget]
+        if np.isfinite(mean) and mean >= lo:
+            verdict = "matched" if mean <= hi else "exceeded"
+            return f"{verdict}_at_{budget}_episodes"
+    return f"didn't match within {max(cnn_means_by_budget)}"

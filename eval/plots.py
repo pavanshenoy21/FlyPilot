@@ -77,26 +77,28 @@ def plot_robustness_heatmap(
     metric: str = "ttc_mean_ms",
     path: Path = Path("notebooks/figures/robustness_heatmap.png"),
 ) -> Path:
-    """Heatmap of model performance across (condition x severity)."""
+    """Heatmap of model performance across (condition x severity). One colour scale for all models;
+    severity index 0, if present, is the unshifted test set."""
+    finite = df[metric].to_numpy(dtype=float)
+    finite = finite[np.isfinite(finite)]
+    vmin, vmax = (finite.min(), finite.max()) if len(finite) else (0.0, 1.0)
     models = list(df["model_name"].unique())
     fig, axes = plt.subplots(1, len(models), figsize=(5.5 * len(models), 4.5), squeeze=False)
     for ax, m in zip(axes[0], models, strict=True):
         sub = df[df["model_name"] == m]
         piv = sub.pivot(index="condition", columns="severity_idx", values=metric)
         arr = piv.to_numpy(dtype=float)
-        if not np.isfinite(arr).any():
-            im = ax.imshow(arr, aspect="auto", cmap="viridis", vmin=0.0, vmax=1.0)
-        else:
-            im = ax.imshow(arr, aspect="auto", cmap="viridis")
+        im = ax.imshow(arr, aspect="auto", cmap="viridis", vmin=vmin, vmax=vmax)
         ax.set_yticks(np.arange(len(piv.index)))
         ax.set_yticklabels(piv.index)
         ax.set_xticks(np.arange(len(piv.columns)))
-        ax.set_xticklabels([f"sev {c}" for c in piv.columns])
+        ax.set_xticklabels(["clean" if c == 0 else f"sev {c}" for c in piv.columns])
         ax.set_title(f"{m}: {metric}")
         for i in range(piv.shape[0]):
             for j in range(piv.shape[1]):
                 val = piv.to_numpy()[i, j]
-                txt = f"{val:.0f}" if np.isfinite(val) else "nan"
+                fmt = ".0%" if metric.endswith("rate") else ".0f"
+                txt = format(val, fmt) if np.isfinite(val) else "nan"
                 ax.text(j, i, txt, ha="center", va="center", color="w", fontsize=9)
         fig.colorbar(im, ax=ax, fraction=0.046)
     fig.tight_layout()

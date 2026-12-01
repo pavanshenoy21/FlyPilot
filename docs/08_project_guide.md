@@ -2,7 +2,7 @@
 
 This is the map of the project. It says what each file is for, what each planned folder will hold, what each scientific and engineering term means here, and how the parts connect. Status is marked for every item: **exists** (on disk now), **planned** (designed, not created) or **placeholder** (exists but is empty or temporary).
 
-Snapshot date: 28 Nov 2026 (Phases 1–13 implemented and tested; 189 pytest tests passing). For quickstart commands, see the root `README.md`.
+Snapshot date: 1 Dec 2026 (Phases 1–13 coded; 197 pytest tests passing; open scoring choices in decisions_log 34, 36, 37). For quickstart commands, see the root `README.md`.
 
 ---
 
@@ -24,7 +24,7 @@ Bio-Insp EL/
 ├── models/                       window.py, cnn.py, resnet_temporal.py, train.py
 ├── eval/                         threshold.py, metrics.py, shifts.py, plots.py, run_sweep.py
 ├── demo/                         pitch_figures.py, phase2_demo.py, race_demo.py
-├── tests/                        19 pytest files (189 tests)
+├── tests/                        19 pytest files (197 tests)
 ├── notebooks/figures/            Generated figures, GIFs, and MP4 clips
 ├── logs/                         Calibration, shuffle, episode checks, and seed_sets.json
 ├── Fly_Wired_AI_EL_Abstract_1.docx    Your abstract
@@ -32,7 +32,7 @@ Bio-Insp EL/
 └── FlyPilot_EL_Phase1_v2.pptx         Deck with speaker notes and progress slides (18 slides)
 ```
 
-Real FlyWire data has been extracted into `subgraph_v783/`, the LIF circuit and 20-seed shuffle control passed Gates G1–G3, `configs/prereg.yaml` is frozen at Gate G4, and the closed-loop simulator, CNN/ResNet baselines, evaluation sweeps, and race demo are all implemented and verified.
+Real FlyWire data has been extracted into `subgraph_v783/`, the LIF circuit and 20-seed shuffle control passed Gates G1–G3, `configs/prereg.yaml` is frozen at Gate G4, and the closed-loop simulator, CNN/ResNet baselines, evaluation sweeps, and race demo are implemented. The full sweep has not been run.
 
 ---
 
@@ -82,7 +82,7 @@ Excludes `CLAUDE.md`, documents 01-07 in `docs/`, the abstract and the original 
 
 ## 3. Code folders and file map (all implemented)
 
-**Status on 28 Nov 2026:** All core modules across Phases 1–13 are implemented and verified (`189` pytest tests passing). `configs/prereg.yaml` is frozen at Gate G4.
+**Status on 1 Dec 2026:** Modules for Phases 1–13 are coded and were reviewed (`197` pytest tests passing); the full sweep has not been run. `configs/prereg.yaml` is frozen at Gate G4.
 
 | Path | Phase | Holds |
 |---|---|---|
@@ -94,7 +94,7 @@ Excludes `CLAUDE.md`, documents 01-07 in `docs/`, the abstract and the original 
 | `eval/` | Phase 11–14 | `threshold.py`, `metrics.py`, `shifts.py`, `plots.py`, `run_sweep.py` |
 | `demo/` | Phase 1, 7, 13 | `pitch_figures.py`, `phase2_demo.py`, `race_demo.py` |
 | `configs/` | Phase 1–8 | `prereg.yaml` (frozen at Gate G4), `lif_params.yaml`, `data_version.yaml` |
-| `tests/` | Phase 1–13 | 19 pytest test files (`189` tests) |
+| `tests/` | Phase 1–13 | 19 pytest test files (`197` tests) |
 | `notebooks/figures/` | All | Saved PNGs, GIFs, and MP4 clips |
 | `logs/` | All | Check logs, calibration/shuffle CSVs, `seed_sets.json`, and sweep results |
 | `progress_log.md` | All | Dated record of what was done each session |
@@ -163,7 +163,7 @@ Camera frame (30 fps, from gym-pybullet-drones / sim/episodes.py & sim/closed_lo
    │      both output: trigger logit, side logit (models/train.py)
    │
    ▼
-Same fixed sidestep in the simulator          sim/closed_loop.py (sidestep_target / sidestep_velocity)
+Same fixed sidestep in the simulator          sim/closed_loop.py (sidestep_target)
    ▼
 Thresholding & scoring                        eval/threshold.py, eval/metrics.py
    ▼

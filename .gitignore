@@ -18,3 +18,7 @@ sim/cache/
 
 # Python bytecode
 __pycache__/
+
+# Smoke-run outputs (pipeline checks, not results)
+logs/smoke/
+notebooks/figures/*_smoke*

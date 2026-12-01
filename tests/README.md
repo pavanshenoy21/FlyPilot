@@ -1,6 +1,6 @@
 # tests/
 
-Automated pytest suite (19 test files, 189 tests). Run with:
+Automated pytest suite (19 test files, 197 tests). Run with:
 
 ```bash
 .venv/bin/pytest -q

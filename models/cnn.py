@@ -16,7 +16,7 @@ class SmallCNN(nn.Module):
 
     Outputs:
         trigger_logit: [B] raw logit for impending collision
-        side_logit: [B] raw logit for threat side (> 0 => 'right', <= 0 => 'left')
+        side_logit: [B] raw logit for threat side (>= 0 => 'right', < 0 => 'left')
     """
 
     def __init__(self, in_frames: int = FRAMES_IN_WINDOW):
@@ -81,7 +81,11 @@ class TorchWindowController:
         """Return (trigger_prob, side_prob_right) for a single [6, H, W] window."""
         x = torch.from_numpy(window[None, ...]).to(self.device, dtype=torch.float32)
         trig_logit, side_logit = self.model(x)
-        return float(torch.sigmoid(trig_logit).item()), float(torch.sigmoid(side_logit).item())
+        # float64: in float32 a confident model's scores all round to exactly 1.0
+        return (
+            float(torch.sigmoid(trig_logit.double()).item()),
+            float(torch.sigmoid(side_logit.double()).item()),
+        )
 
     def step(self, frame: np.ndarray) -> tuple[bool, str | None]:
         self._buf.append(frame.astype(np.float32))

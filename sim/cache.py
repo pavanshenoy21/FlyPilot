@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -70,8 +71,10 @@ def episode_path(
 def save_episode(ep: Episode, path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     p = ep.plan
+    # write beside the target and rename, so an interrupted run never leaves a half-written file
+    tmp = path.with_name(f"{path.stem}.{os.getpid()}.tmp.npz")
     np.savez_compressed(
-        path,
+        tmp,
         frames=ep.frames,
         object_px=ep.object_px if ep.object_px is not None else np.array([]),
         centroid_px=ep.centroid_px if ep.centroid_px is not None else np.array([]),
@@ -92,6 +95,7 @@ def save_episode(ep: Episode, path: Path) -> None:
             )
         ),
     )
+    os.replace(tmp, path)
 
 
 def load_episode(path: Path) -> Episode:

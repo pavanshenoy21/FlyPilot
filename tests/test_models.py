@@ -9,7 +9,7 @@ import torch
 
 from models.cnn import SmallCNN, TorchWindowController, count_parameters
 from models.resnet_temporal import ResNet18Temporal
-from models.train import train_budget
+from models.train import stratified_folds, train_budget
 from models.window import episode_windows, extract_windows
 from sim.episodes import Episode, plan_episode
 
@@ -84,5 +84,16 @@ def test_train_budget_small_kfold_reproducible(tmp_path: Path):
     _m2, r2 = train_budget(eps, "cnn_from_scratch", seed=0, max_epochs=2)
     assert r1.budget == 10
     assert r1.best_val_loss == r2.best_val_loss
+    assert 1 <= r1.epochs_ran <= 2
     assert (tmp_path / "cnn_from_scratch_b10_s0.pt").exists()
     assert (tmp_path / "cnn_from_scratch_b10_s0.json").exists()
+
+
+def test_small_budget_folds_are_stratified():
+    eps = [_synthetic_episode(k, 20000 + i, n_frames=20) for k, n in
+           (("approaching", 4), ("passing", 3), ("receding", 3)) for i in range(n)]
+    folds = stratified_folds(eps)
+    assert sorted(i for f in folds for i in f) == list(range(10))
+    assert all(len(f) == 2 for f in folds)
+    assert all(len({eps[i].kind for i in f}) == 2 for f in folds)  # never one kind only
+    assert sum(any(eps[i].kind == "approaching" for i in f) for f in folds) == 4

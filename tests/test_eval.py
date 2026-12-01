@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import pytest
+import torch
 
 from eval.metrics import evaluate_controller, match_rule
 from eval.plots import plot_data_efficiency, plot_robustness_heatmap
@@ -62,6 +65,58 @@ def test_fly_threshold_gain():
 def test_match_rule():
     assert match_rule({10: 120.0, 30: 150.0, 100: 185.0}, (175.0, 200.0)) == "matched_at_100_episodes"
     assert match_rule({10: 100.0, 1000: 150.0}, (175.0, 200.0)) == "didn't match within 1000"
+    assert match_rule({10: 100.0, 30: 150.0}, (175.0, 200.0)) == "didn't match within 30"
+    assert match_rule({100: 240.0}, (175.0, 200.0)) == "exceeded_at_100_episodes"
+    assert match_rule({100: 240.0}, (float("nan"), float("nan"))).startswith("undetermined")
+
+
+class _FiresAtFrame:
+    def __init__(self, frame: int, delay_s: float = 0.0):
+        self.at, self.delay = frame, delay_s
+
+    def reset(self):
+        self.i = -1
+
+    def step(self, frame):
+        self.i += 1
+        self.trigger_delay_s = self.delay
+        return self.i >= self.at, "left" if self.i >= self.at else None
+
+
+def test_ttc_counts_the_delay_inside_the_frame_and_misses_late_triggers():
+    ep = _dummy_ep("approaching", 50000)
+    on_frame = evaluate_controller(_FiresAtFrame(5), [ep])
+    delayed = evaluate_controller(_FiresAtFrame(5, 0.020), [ep])
+    assert np.isclose(on_frame.ttc_mean_ms - delayed.ttc_mean_ms, 20.0)
+    late = evaluate_controller(_FiresAtFrame(5, 100.0), [ep])
+    assert late.hit_rate == 0.0 and late.ttc_mean_all_ms == 0.0
+    assert np.isnan(late.false_alarm_rate)  # no non-approaching episode to measure it on
+
+
+@pytest.mark.parametrize("scores", ["tiny", "saturated", "spread"])
+def test_threshold_uses_the_whole_false_alarm_budget(scores, monkeypatch):
+    import eval.threshold as th
+
+    rng = np.random.default_rng(0)
+    logits = {
+        "tiny": rng.uniform(-12.0, -6.0, 100),  # every probability below 0.003
+        "saturated": rng.uniform(18.0, 30.0, 100),  # every float32 probability is 1.0
+        "spread": rng.normal(0.0, 3.0, 100),
+    }[scores]
+    monkeypatch.setattr(th, "max_trigger_logits", lambda *a, **k: logits)
+    thr, fa = find_torch_threshold(None, [None] * 100)
+    assert fa == 0.05
+    assert np.mean(torch.sigmoid(torch.as_tensor(logits)).numpy() >= thr) == 0.05
+
+
+def test_distractors_work_on_full_length_episodes():
+    for seed in range(50000, 50006):
+        plan = plan_episode("approaching", seed, subset="off_centre")
+        frames = np.full((len(plan.times_s), 128, 128), 0.8, dtype=np.float32)
+        for severity in (1, 2, 3):
+            out = apply_shift(Episode(plan, frames), "non_approaching_distractors", severity)
+            assert out.frames.shape == frames.shape
+            assert (out.frames < 0.5).any()
 
 
 def test_all_robustness_shifts():
@@ -139,6 +194,9 @@ def test_run_sweep_end_to_end_smoke(tmp_path: Path, monkeypatch):
     assert "fly_main" in summary
     assert summary["n_test_main"] == 4
     assert summary["n_test_head_on"] == 1
+    assert summary["shuffle_rank"]["side_accuracy"]["p_one_sided"] <= 1.0
+    meta = json.loads((tmp_path / "checkpoints" / "cnn_from_scratch_b10_s0.json").read_text())
+    assert 0.0 <= meta["threshold"] <= 1.0
     assert (tmp_path / "data_efficiency.csv").exists()
     assert (tmp_path / "robustness.csv").exists()
     assert (tmp_path / "sim_shuffle_results.csv").exists()

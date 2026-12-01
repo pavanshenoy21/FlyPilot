@@ -28,7 +28,7 @@ Camera Frame (128x128 greyscale, 30 fps)
    │
    ▼
 Closed-Loop Drone (sim/closed_loop.py — CtrlAviary + DSLPIDControl at 240 Hz)
-   Fixed-size lateral sidestep primitive (0.45 m, 0.20 s feedforward ramp, identical for all models)
+   Fixed-size lateral sidestep (0.45 m position setpoint, identical for all models; interim, see decisions_log 34)
    ▼
 Pre-Registered Evaluation (eval/)
    Shared <=5% false-alarm threshold calibration, TTC@trigger, dodge success, data efficiency, 5 robustness shifts
@@ -42,7 +42,7 @@ Pre-Registered Evaluation (eval/)
 |---|---|---|---|
 | **G1** (Connectome) | Is the LPLC2/LC4 → GF subgraph usable? | **PASS** | **293** connections (**189** LPLC2 + **104** LC4 → 2 Giant Fibers), **1,885** synapses, **100% same-side**, all ACh excitatory |
 | **G2** (Synthetic) | Selective for looming on held-out stimuli? | **PASS** | **50/50** looms caught, **0/100** false alarms, median warning **189 ms**, off-centre dodge side **45/46 (98%)** |
-| **G3** (Shuffle) | Does real wiring beat degree-preserving rewires? | **PASS** | Real beats **20/20** shuffles on dodge side (**98% vs 47%**, *p* = 0.048); beats **19/20** on tuned warning time (**189 vs 174 ms**) |
+| **G3** (Shuffle) | Does real wiring beat degree-preserving rewires? | **PASS** | Real beats **20/20** shuffles on dodge side (**98% vs 47%**, *p* = 0.048); beats **19/20** on tuned warning time (**189 vs 174 ms**, *p* = 0.095, not significant) |
 | **G4** (Prereg) | Pre-registered values frozen before sim sweeps? | **PASS** | Locked Decision 32 Option 1 (`path_side`), disjoint seed sets (`10000–60019`), CNN grid & 5×3 robustness shifts frozen in `configs/prereg.yaml` |
 
 *(Note: All synthetic results above are from Phases 1–7; full 1,000-episode simulator training sweeps are ready to run via `eval.run_sweep`.)*
@@ -94,7 +94,7 @@ Bio-Insp EL/
 │   ├── pitch_figures.py     # Phase I figures
 │   ├── phase2_demo.py       # Phase II real vs shuffled spike-raster demo clip
 │   └── race_demo.py         # Phase 13 scripted race demo + Giant Fiber Vm MP4/GIF overlay
-├── tests/                   # 19 pytest files (189 automated tests)
+├── tests/                   # 19 pytest files (197 automated tests)
 ├── docs/                    # Project guide, presentation script, G1/G3/Phase II reports
 ├── logs/                    # Logged CSV/JSON outputs from calibration, shuffles, seed manifest
 ├── notebooks/figures/       # Generated PNGs, MP4s, and GIFs
@@ -125,7 +125,7 @@ All commands below assume execution from the repository root (`Bio-Insp EL/`) us
 # Linter check across all source & test folders
 .venv/bin/ruff check sim fly connectome models eval demo tests
 
-# Full automated test suite (189 tests; takes ~3 min due to PyBullet rendering tests)
+# Full automated test suite (197 tests; takes ~3 min due to PyBullet rendering tests)
 .venv/bin/pytest -q
 ```
 
@@ -165,11 +165,14 @@ All commands below assume execution from the repository root (`Bio-Insp EL/`) us
 ```
 
 ### 4. Run Data-Efficiency & Robustness Evaluation Sweeps (`eval.run_sweep`)
+
+> **Do not run the full sweep yet.** It reads the pre-registered test set, and two scoring choices are
+> still open (decisions_log 36 and 37). Use `--smoke` until they are settled.
 `eval.run_sweep` caches rendered PyBullet episodes in `sim/cache/`, calibrates `<= 5%` FA thresholds on `shared_no_dodge_threshold_set`, evaluates the real fly circuit and shuffled fly circuits, trains `SmallCNN` across budgets & seeds, runs all 5×3 robustness shifts, and saves CSVs + plots (`logs/data_efficiency.csv`, `logs/robustness.csv`, `logs/sim_shuffle_results.csv`, `logs/final_summary.json`, `notebooks/figures/data_efficiency.png`, `notebooks/figures/robustness_heatmap.png`).
 
-- **Quick local smoke sweep** (fast sanity check on 10 episodes, 1 seed, 2 shuffles):
+- **Quick local smoke sweep** (pipeline check on the smoke-test episodes, never the test set; writes to `logs/smoke/`):
   ```bash
-  .venv/bin/python -m eval.run_sweep --budgets 10 --seeds 1 --n-shuffles 2 --max-epochs 3
+  .venv/bin/python -m eval.run_sweep --smoke --budgets 10 --seeds 1 --n-shuffles 2 --max-epochs 3
   ```
 - **Full local sweep (CPU, SmallCNN across 10–1,000 episodes × 5 seeds + 20 shuffles):**
   ```bash
@@ -183,9 +186,11 @@ All commands below assume execution from the repository root (`Bio-Insp EL/`) us
   *(Note: `torchvision` is not installed in the local `.venv`; `--include-resnet` requires an environment with `torchvision`.)*
 
 ### 5. Run the Phase 13 Side-by-Side Race Demo
-Runs the fixed-seed scripted race sequence (`RACE_SEQUENCE`) in closed-loop PyBullet (`CtrlAviary` + `DSLPIDControl`), loads `logs/checkpoints/cnn_from_scratch_b100_s0.pt` if present (or falls back cleanly for smoke testing), and generates `notebooks/figures/race_demo_still.png`, `race_demo.mp4`, and `race_demo.gif`:
+Runs the fixed-seed scripted race sequence (`RACE_SEQUENCE`) in closed-loop PyBullet (`CtrlAviary` + `DSLPIDControl`). It needs the outputs of a full sweep: the fly gain from `logs/final_summary.json` and the trained checkpoint and threshold `logs/checkpoints/cnn_from_scratch_b100_s0.{pt,json}`. Without them it stops. `--smoke` runs the demo code with an untrained CNN and writes `*_smoke` files:
+
 ```bash
-.venv/bin/python -m demo.race_demo
+.venv/bin/python -m demo.race_demo          # after a full sweep
+.venv/bin/python -m demo.race_demo --smoke  # code check only, not a result
 ```
 
 ---
