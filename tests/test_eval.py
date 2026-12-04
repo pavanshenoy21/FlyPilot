@@ -87,10 +87,30 @@ def test_ttc_counts_the_delay_inside_the_frame_and_misses_late_triggers():
     ep = _dummy_ep("approaching", 50000)
     on_frame = evaluate_controller(_FiresAtFrame(5), [ep])
     delayed = evaluate_controller(_FiresAtFrame(5, 0.020), [ep])
-    assert np.isclose(on_frame.ttc_mean_ms - delayed.ttc_mean_ms, 20.0)
+    assert np.isclose(on_frame.ttc_mean_hits_ms - delayed.ttc_mean_hits_ms, 20.0)
     late = evaluate_controller(_FiresAtFrame(5, 100.0), [ep])
-    assert late.hit_rate == 0.0 and late.ttc_mean_all_ms == 0.0
+    assert late.hit_rate == 0.0 and late.ttc_mean_ms == 0.0 and np.isnan(late.ttc_mean_hits_ms)
     assert np.isnan(late.false_alarm_rate)  # no non-approaching episode to measure it on
+
+
+def test_missed_looms_count_as_zero_warning():
+    eps = [_dummy_ep("approaching", 50000), _dummy_ep("approaching", 50001)]
+
+    class FirstOnly(_FiresAtFrame):
+        def step(self, frame):
+            self.n = getattr(self, "n", 0) + 1
+            return super().step(frame)
+
+        def reset(self):
+            super().reset()
+            self.at = 5 if self.n_resets == 0 else 10_000
+            self.n_resets += 1
+
+        n_resets = 0
+
+    s = evaluate_controller(FirstOnly(5), eps)
+    assert s.hit_rate == 0.5
+    assert np.isclose(s.ttc_mean_ms, s.ttc_mean_hits_ms / 2)
 
 
 @pytest.mark.parametrize("scores", ["tiny", "saturated", "spread"])

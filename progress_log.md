@@ -558,3 +558,8 @@ What this means:
 **Not fixed, open:** decisions_log 34, 36, 37. Closed-loop dodge success and crash rate are not part of `eval.run_sweep`. The committed `race_demo*` figures come from an untrained CNN and the broken sidestep: they are not results.
 
 **Checks:** whole suite 197 passed (8 new); ruff clean.
+
+## 2026-12-02 — Decision 37 applied (misses count as 0 ms of warning)
+- `eval/metrics.py`: `ttc_mean_ms` and `ttc_ci95_ms` now cover every approaching episode (miss = 0); `ttc_mean_hits_ms` is the hits-only mean. `eval/run_sweep.py`: the special-casing of seeds with no hit is gone, since the primary metric already handles it.
+- New test: a missed loom halves the mean. **Checks:** `tests/test_eval.py` 12 passed; ruff clean. Not re-run in full (nothing else touched).
+- **Next:** decisions_log 36 (how the fly's evaluation gain is set), then 34 (dodge manoeuvre).

@@ -167,7 +167,7 @@ All commands below assume execution from the repository root (`Bio-Insp EL/`) us
 ### 4. Run Data-Efficiency & Robustness Evaluation Sweeps (`eval.run_sweep`)
 
 > **Do not run the full sweep yet.** It reads the pre-registered test set, and two scoring choices are
-> still open (decisions_log 36 and 37). Use `--smoke` until they are settled.
+> still open (decisions_log 34 and 36). Use `--smoke` until they are settled.
 `eval.run_sweep` caches rendered PyBullet episodes in `sim/cache/`, calibrates `<= 5%` FA thresholds on `shared_no_dodge_threshold_set`, evaluates the real fly circuit and shuffled fly circuits, trains `SmallCNN` across budgets & seeds, runs all 5×3 robustness shifts, and saves CSVs + plots (`logs/data_efficiency.csv`, `logs/robustness.csv`, `logs/sim_shuffle_results.csv`, `logs/final_summary.json`, `notebooks/figures/data_efficiency.png`, `notebooks/figures/robustness_heatmap.png`).
 
 - **Quick local smoke sweep** (pipeline check on the smoke-test episodes, never the test set; writes to `logs/smoke/`):

@@ -61,11 +61,6 @@ def _prefixed(prefix: str, summary) -> dict:
     return {f"{prefix}{k}": v for k, v in summary.__dict__.items()}
 
 
-def _warning_ms(summary) -> float:
-    """Mean TTC at trigger over hits; a model with no hit at all gave no warning (0 ms)."""
-    return summary.ttc_mean_ms if np.isfinite(summary.ttc_mean_ms) else 0.0
-
-
 def run_all(
     budgets: tuple[int, ...] = (10, 30, 100, 300, 1000),
     n_seeds: int = 5,
@@ -141,8 +136,6 @@ def run_all(
         for name, higher_better in SHUFFLE_METRICS.items():
             real = getattr(fly_main, name)
             values = shuf_df[name]
-            if name == "ttc_mean_ms":
-                real, values = _warning_ms(fly_main), values.fillna(0.0)
             shuffle_rank[name] = compare(float(real), values.tolist(), higher_better)
 
     # 3. CNN baselines across budgets & seeds
@@ -193,7 +186,7 @@ def run_all(
                     }
                 )
                 pd.DataFrame(de_rows).to_csv(out_dir / "data_efficiency.csv", index=False)
-                b_ttcs.append(_warning_ms(ev))
+                b_ttcs.append(ev.ttc_mean_ms)
                 if b == rob_budget and s == 0:
                     best_controllers[f"{model_name}_b{b}"] = ctrl
             means_by_budget[b] = float(np.mean(b_ttcs))
@@ -203,7 +196,7 @@ def run_all(
 
     de_df = pd.DataFrame(de_rows)
     plot_data_efficiency(
-        de_df.fillna({"ttc_mean_ms": 0.0}),  # same rule as the match verdict
+        de_df,
         fly_main.ttc_mean_ms,
         fly_main.ttc_ci95_ms,
         fly_main.false_alarm_rate,

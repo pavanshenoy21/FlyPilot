@@ -16,10 +16,10 @@ class EvalSummary:
     hit_rate: float
     false_alarm_rate: float
     side_accuracy: float
-    ttc_mean_ms: float
-    ttc_median_ms: float
-    ttc_ci95_ms: tuple[float, float]
-    ttc_mean_all_ms: float  # every approaching episode, a miss counting as 0 ms of warning
+    ttc_mean_ms: float  # PRIMARY (decisions_log 37): over every approaching episode, a miss = 0 ms
+    ttc_median_ms: float  # over the episodes that triggered only
+    ttc_ci95_ms: tuple[float, float]  # bootstrap interval of ttc_mean_ms (misses included)
+    ttc_mean_hits_ms: float  # secondary: over the episodes that triggered only
 
 
 def bootstrap_ci95(values: np.ndarray, seed: int = 0, n_boot: int = 2000) -> tuple[float, float]:
@@ -43,6 +43,7 @@ def evaluate_controller(controller: Controller, episodes: list[Episode]) -> Eval
     side_ok = 0
     side_n = 0
     ttcs_ms: list[float] = []
+    all_ms: list[float] = []
 
     for ep in episodes:
         controller.reset()
@@ -60,7 +61,9 @@ def evaluate_controller(controller: Controller, episodes: list[Episode]) -> Eval
             ttc_s = None
             if trig_frame is not None and threat_side is not None:
                 ttc_s = float(ep.ttc_s[trig_frame]) - trigger_delay_s(controller)
-            if ttc_s is not None and ttc_s > 0:  # a trigger at or after impact is a miss
+            hit = ttc_s is not None and ttc_s > 0  # a trigger at or after impact is a miss
+            all_ms.append(ttc_s * 1000.0 if hit else 0.0)
+            if hit:
                 hits += 1
                 ttcs_ms.append(ttc_s * 1000.0)
                 valid = correct_dodges(ep)
@@ -75,15 +78,16 @@ def evaluate_controller(controller: Controller, episodes: list[Episode]) -> Eval
                 fas += 1
 
     ttc_arr = np.asarray(ttcs_ms, dtype=np.float64)
+    all_arr = np.asarray(all_ms, dtype=np.float64)
     return EvalSummary(
         n_episodes=len(episodes),
         hit_rate=hits / n_app if n_app else float("nan"),
         false_alarm_rate=fas / n_non if n_non else float("nan"),
         side_accuracy=side_ok / side_n if side_n else float("nan"),
-        ttc_mean_ms=float(ttc_arr.mean()) if len(ttc_arr) else float("nan"),
+        ttc_mean_ms=float(all_arr.mean()) if len(all_arr) else float("nan"),
         ttc_median_ms=float(np.median(ttc_arr)) if len(ttc_arr) else float("nan"),
-        ttc_ci95_ms=bootstrap_ci95(ttc_arr),
-        ttc_mean_all_ms=float(ttc_arr.sum() / n_app) if n_app else float("nan"),
+        ttc_ci95_ms=bootstrap_ci95(all_arr),
+        ttc_mean_hits_ms=float(ttc_arr.mean()) if len(ttc_arr) else float("nan"),
     )
 
 

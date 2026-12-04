@@ -143,7 +143,8 @@ Format: date · decision · reason · who decided.
 
 36. **OPEN: how the fly's evaluation gain is set.** prereg `simulator_recalibration` (decision 26) says the gain is re-tuned on 30 simulator episodes. The sweep does not do this: it sets the gain to the highest value with at most 5% false alarms on the shared no-dodge set (decision 17), and the `fly_calibration` seeds are unused. The "fly marker at 30 episodes" is not true until this is settled.
 
-37. **OPEN: misses in TTC at trigger.** The mean TTC, the match rule and the data-efficiency plot use triggered approaching episodes only (a model with no hit counts as 0). A model that catches few looms but early can then look as good as one that catches all. `ttc_mean_all_ms` (miss = 0) is now also recorded. Which one is primary must be fixed before the test set is run.
+37. **Misses in TTC at trigger: a missed loom counts as 0 ms. DECIDED (2026-12-02).** Primary `ttc_mean_ms`, its bootstrap 95% interval (the fly's interval in the match rule), the shuffle comparison, the data-efficiency plot and the robustness heatmap all use every approaching episode, a miss counting as 0. The mean over triggered episodes only is kept as `ttc_mean_hits_ms` (secondary), with the hit rate reported beside both. Reason: averaging hits only lets a model that catches few looms early look as good as one that catches all of them. Written before any test-set result existed.
+    *Decided by:* Claude, on Pavan's "do whatever you feel is right" (2026-12-02), after Claude recommended it.
 
 38. **Measurement fixes made before any sweep result existed** (details in progress_log):
     - TTC at trigger includes the time from frame arrival to the giant-fiber spike (0-33 ms).
