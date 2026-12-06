@@ -563,3 +563,11 @@ What this means:
 - `eval/metrics.py`: `ttc_mean_ms` and `ttc_ci95_ms` now cover every approaching episode (miss = 0); `ttc_mean_hits_ms` is the hits-only mean. `eval/run_sweep.py`: the special-casing of seeds with no hit is gone, since the primary metric already handles it.
 - New test: a missed loom halves the mean. **Checks:** `tests/test_eval.py` 12 passed; ruff clean. Not re-run in full (nothing else touched).
 - **Next:** decisions_log 36 (how the fly's evaluation gain is set), then 34 (dodge manoeuvre).
+
+## 2026-12-06 — Decision 36 applied (fly gain set by the pre-registered simulator recalibration)
+- `eval/threshold.py`: `sim_recalibrated_gain` applies the frozen calibration rule (fly.synthetic_calibration rule via `fly.calibrate.choose`, grid `geomspace(1,100,25)`) to the 30 `fly_calibration` episodes (seeds 10000–10029). `false_alarm_rate` helper extracted.
+- `eval/run_sweep.py`: fly gain = recalibrated gain; falls back to the highest gain with ≤5% FA on the no-dodge set only if the recalibrated gain exceeds 5%. Writes `fly_recalibration.csv`, `fly_gain_source`, `fly_sim_recalibrated_gain` into the summary.
+- Result (`logs/fly_recalibration.json`): rule chose overall gain 17.78 (per side 17.32 / 18.26), but that gain gives 23% false alarms on the no-dodge set (> 5%), so the cap rule applies and the sweep gain is the lower cap value (about 4.7 / 4.9 on the earlier smoke run; the final value comes from the full run).
+- New test: `test_simulator_recalibration_uses_the_frozen_rule`.
+- **Checks:** full suite 199 passed (took 19 min); ruff clean on changed files.
+- **Not done:** the full sweep (still waiting on decision 34). The recalibration was run alone on its own seeds, not the sweep.

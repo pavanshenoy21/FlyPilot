@@ -18,7 +18,12 @@ import yaml
 from eval.metrics import evaluate_controller, match_rule
 from eval.plots import plot_data_efficiency, plot_robustness_heatmap
 from eval.shifts import SHIFT_CONDITIONS, apply_shift
-from eval.threshold import find_fly_threshold_gain, find_torch_threshold
+from eval.threshold import (
+    false_alarm_rate,
+    find_fly_threshold_gain,
+    find_torch_threshold,
+    sim_recalibrated_gain,
+)
 from fly.circuit import load_circuit
 from fly.shuffle import shuffled_circuit
 from fly.shuffle_eval import compare
@@ -29,6 +34,7 @@ from sim.closed_loop import StreamingFlyController
 from sim.episodes import subset_of
 from sim.seeds import (
     cnn_training_pool_specs,
+    fly_calibration_specs,
     smoke_test_specs,
     test_specs,
     threshold_specs,
@@ -98,14 +104,26 @@ def run_all(
         ep for ep in test_eps if ep.kind == "approaching" and subset_of(ep.plan) == "head_on"
     ]
 
-    # 1. Real fly circuit (thresholded on shared_no_dodge_threshold_set <= 5% FA)
+    # 1. Real fly circuit. Gain: pre-registered simulator recalibration on the 30 fly_calibration
+    #    episodes (decision 26). Lowered to the 5% false-alarm cap on the no-dodge set only if the
+    #    recalibrated gain exceeds it (decision 36).
     print("[sweep] calibrating & evaluating real fly circuit...", flush=True)
     fly_cfg = prereg["fly"]["synthetic_calibration"]["per_side_gain"]
     ratio_a = float(fly_cfg["chosen_a"])
     real_circuit = load_circuit()
-    fly_gain, fly_no_dodge_fa = find_fly_threshold_gain(
-        real_circuit, no_dodge_eps, ratio_a=ratio_a, max_fa_rate=0.05
-    )
+    calib_eps = _load_specs(fly_calibration_specs(), workers=workers)
+    sim_gain, sim_table = sim_recalibrated_gain(real_circuit, calib_eps, ratio_a=ratio_a)
+    sim_table.to_csv(out_dir / "fly_recalibration.csv")
+    sim_fa = false_alarm_rate(real_circuit, no_dodge_eps, sim_gain)
+    if sim_fa <= 0.05 + 1e-12:
+        fly_gain, fly_no_dodge_fa = sim_gain, sim_fa
+        fly_gain_source = "simulator recalibration (30 fly_calibration episodes)"
+    else:
+        fly_gain, fly_no_dodge_fa = find_fly_threshold_gain(
+            real_circuit, no_dodge_eps, ratio_a=ratio_a, max_fa_rate=0.05
+        )
+        fly_gain_source = "simulator recalibration exceeded 5% FA on no-dodge set; lowered to cap"
+    print(f"[sweep] fly gain {fly_gain['left']:.3f}/{fly_gain['right']:.3f}: {fly_gain_source}")
     real_fly = StreamingFlyController(real_circuit, fly_gain)
     fly_main = evaluate_controller(real_fly, main_test)
     fly_head_on = evaluate_controller(real_fly, head_on_test)
@@ -237,6 +255,8 @@ def run_all(
     summary = {
         "smoke": smoke,
         "fly_gain": fly_gain,
+        "fly_gain_source": fly_gain_source,
+        "fly_sim_recalibrated_gain": sim_gain,
         "fly_no_dodge_fa": fly_no_dodge_fa,
         "fly_main": fly_main.__dict__,
         "fly_head_on": fly_head_on.__dict__,

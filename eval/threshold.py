@@ -5,6 +5,7 @@ from __future__ import annotations
 import warnings
 
 import numpy as np
+import pandas as pd
 import torch
 
 from fly.circuit import Circuit
@@ -76,6 +77,56 @@ def measure_controller_fa(controller: Controller, no_dodge_episodes: list[Episod
     return fas / max(1, len(no_dodge_episodes))
 
 
+def gain_pair(g: float, ratio_a: float) -> dict[str, float]:
+    """Overall gain g and the pre-registered left/right factor a -> per-side gains (left = g/a, right = g*a)."""
+    return {"left": float(g / ratio_a), "right": float(g * ratio_a)}
+
+
+def false_alarm_rate(circuit: Circuit, episodes: list[Episode], gain: dict[str, float]) -> float:
+    """Share of episodes on which the giant fibers fire at this gain (batch circuit run)."""
+    fas = sum(circuit_run(circuit, ep.frames, gain).trigger_ms is not None for ep in episodes)
+    return fas / max(1, len(episodes))
+
+
+def sim_recalibrated_gain(
+    circuit: Circuit, calibration_episodes: list[Episode], ratio_a: float = 1.0
+) -> tuple[dict[str, float], pd.DataFrame]:
+    """Pre-registered simulator recalibration (configs/prereg.yaml fly.synthetic_calibration.rule,
+    decisions_log 26): the same rule as the frozen calibration, on the 30 fly_calibration episodes.
+
+    score = approaching episodes that trigger - passing/receding episodes that trigger, for each
+    gain in the pre-registered grid; the chosen gain is the middle of the longest run of gains with
+    the maximum score (fly.calibrate.choose). Returns (gain_dict, per-gain table).
+    """
+    from fly.calibrate import choose, settings
+
+    rows = []
+    for g in settings()["grid"]:
+        gain = gain_pair(float(g), ratio_a)
+        hits = false_alarms = n_loom = n_other = 0
+        for ep in calibration_episodes:
+            fired = circuit_run(circuit, ep.frames, gain).trigger_ms is not None
+            if ep.kind == "approaching":
+                n_loom += 1
+                hits += fired
+            else:
+                n_other += 1
+                false_alarms += fired
+        rows.append(
+            {
+                "gain": float(g),
+                "hits": hits,
+                "n_looming": n_loom,
+                "false_alarms": false_alarms,
+                "n_other": n_other,
+            }
+        )
+    table = pd.DataFrame(rows).set_index("gain")
+    table["score"] = table.hits - table.false_alarms
+    chosen = choose(table)
+    return gain_pair(chosen, ratio_a), table
+
+
 def find_fly_threshold_gain(
     circuit: Circuit,
     no_dodge_episodes: list[Episode],
@@ -96,13 +147,8 @@ def find_fly_threshold_gain(
     best_fa = 1.0
 
     def eval_fa(g: float) -> tuple[dict[str, float], float]:
-        gain_dict = {"left": float(g / ratio_a), "right": float(g * ratio_a)}
-        fas = 0
-        for ep in no_dodge_episodes:
-            res = circuit_run(circuit, ep.frames, gain_dict)
-            if res.trigger_ms is not None:
-                fas += 1
-        return gain_dict, fas / max(1, len(no_dodge_episodes))
+        gain_dict = gain_pair(g, ratio_a)
+        return gain_dict, false_alarm_rate(circuit, no_dodge_episodes, gain_dict)
 
     while lo <= hi:
         mid = (lo + hi) // 2

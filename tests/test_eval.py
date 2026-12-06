@@ -223,3 +223,32 @@ def test_run_sweep_end_to_end_smoke(tmp_path: Path, monkeypatch):
     assert (tmp_path / "final_summary.json").exists()
     assert (tmp_path / "data_efficiency.png").exists()
     assert (tmp_path / "robustness_heatmap.png").exists()
+
+
+
+def test_simulator_recalibration_uses_the_frozen_rule(monkeypatch):
+    """Score = approaching triggers - passing/receding triggers. The fake fly fires on approaching
+    episodes for overall gain >= 4 and on passing/receding episodes for gain >= 9, so the best score
+    (10 hits, 0 false alarms) holds for gains in [4, 9); the chosen gain must lie in that band."""
+    import eval.threshold as th
+    from fly.calibrate import settings
+
+    eps = [_dummy_ep("approaching", 10000 + i) for i in range(10)]
+    eps += [_dummy_ep("passing", 10010 + i) for i in range(5)]
+    kind_of = {id(ep.frames): ep.kind for ep in eps}
+
+    class _Res:
+        def __init__(self, fired):
+            self.trigger_ms = 100.0 if fired else None
+
+    def fake_run(circuit, frames, gain):
+        g = gain["right"]  # ratio_a = 1, so left == right == overall gain
+        threshold = 4.0 if kind_of[id(frames)] == "approaching" else 9.0
+        return _Res(g >= threshold)
+
+    monkeypatch.setattr(th, "circuit_run", fake_run)
+    gain, table = th.sim_recalibrated_gain(object(), eps, ratio_a=1.0)
+    assert 4.0 <= gain["right"] < 9.0
+    assert gain["left"] == gain["right"]
+    assert table.score.max() == 10
+    assert set(table.index) == set(settings()["grid"])
