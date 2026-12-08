@@ -166,6 +166,36 @@ def find_fly_threshold_gain(
     return best_gain, best_fa
 
 
+def fly_evaluation_gain(
+    circuit: Circuit,
+    calibration_episodes: list[Episode],
+    no_dodge_episodes: list[Episode],
+    ratio_a: float,
+    max_fa_rate: float = 0.05,
+) -> dict:
+    """The fly's evaluation gain (decisions_log 36): the pre-registered simulator recalibration,
+    lowered to the highest gain with <= max_fa_rate false alarms on the no-dodge set only if the
+    recalibrated gain exceeds it. Returns gain, no-dodge FA, source, recalibrated gain and table."""
+    sim_gain, table = sim_recalibrated_gain(circuit, calibration_episodes, ratio_a=ratio_a)
+    sim_fa = false_alarm_rate(circuit, no_dodge_episodes, sim_gain)
+    if sim_fa <= max_fa_rate + 1e-12:
+        gain, fa = sim_gain, sim_fa
+        source = "simulator recalibration (30 fly_calibration episodes)"
+    else:
+        gain, fa = find_fly_threshold_gain(
+            circuit, no_dodge_episodes, ratio_a=ratio_a, max_fa_rate=max_fa_rate
+        )
+        source = "simulator recalibration exceeded 5% FA on no-dodge set; lowered to cap"
+    return {
+        "gain": gain,
+        "no_dodge_fa": fa,
+        "source": source,
+        "sim_gain": sim_gain,
+        "sim_no_dodge_fa": sim_fa,
+        "table": table,
+    }
+
+
 def make_thresholded_fly_controller(
     circuit: Circuit,
     no_dodge_episodes: list[Episode],

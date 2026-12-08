@@ -243,7 +243,7 @@ def record_race_video(
 
 
 def load_fly_controller(summary_path: Path) -> StreamingFlyController | None:
-    """The fly exactly as evaluated: the gain that eval.run_sweep set on the no-dodge set."""
+    """The fly with its evaluation gain (decisions_log 36), from eval.run_sweep or demo.prepare_race."""
     if not summary_path.exists():
         return None
     gain = json.loads(summary_path.read_text())["fly_gain"]
@@ -283,12 +283,23 @@ def main() -> None:
         cnn = TorchWindowController(SmallCNN(), threshold=0.5)
         label_b, suffix = "CNN (UNTRAINED, smoke test)", "_smoke"
     else:
-        fly = load_fly_controller(Path("logs/final_summary.json"))
-        cnn = load_cnn_controller(Path("logs/checkpoints/cnn_from_scratch_b100_s0.pt"))
+        # The sweep's models if it has run; otherwise the ones demo.prepare_race made by the same
+        # procedures without the test set.
+        sources = (
+            (Path("logs/final_summary.json"), Path("logs/checkpoints")),
+            (Path("logs/demo/race_inputs.json"), Path("logs/demo/checkpoints")),
+        )
+        fly = cnn = None
+        for summary, ckpt_dir in sources:
+            fly = load_fly_controller(summary)
+            cnn = load_cnn_controller(ckpt_dir / "cnn_from_scratch_b100_s0.pt")
+            if fly is not None and cnn is not None:
+                print(f"racers from {summary} and {ckpt_dir}")
+                break
         if fly is None or cnn is None:
             raise SystemExit(
-                "No evaluated models found. Run eval.run_sweep (with budget 100) first, "
-                "or pass --smoke to test the demo code only."
+                "No trained racers found. Run `python -m demo.prepare_race` (or eval.run_sweep "
+                "with budget 100) first, or pass --smoke to test the demo code only."
             )
         label_b, suffix = "CNN (100 episodes)", ""
     out = run_race(fly, cnn, name_b=label_b)

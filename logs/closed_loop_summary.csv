@@ -1,0 +1,4 @@
+model_name,n_off_centre,dodge_success_off_centre,crash_rate_off_centre,triggered_off_centre,n_head_on,dodge_success_head_on,crash_rate_head_on,n_passing_receding,false_trigger_rate,crash_rate_passing_receding,crash_rate_all
+real_fly,50,0.04,0.96,0.86,30,0.0,1.0,100,0.08,0.0,0.43333333333333335
+cnn_from_scratch_b100,50,0.9,0.0,1.0,30,1.0,0.0,100,0.07,0.0,0.0
+cnn_from_scratch_b300,50,0.94,0.0,1.0,30,1.0,0.0,100,0.07,0.0,0.0

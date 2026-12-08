@@ -33,10 +33,14 @@ from sim.episodes import (
 
 PHYSICS_HZ = 240
 STEPS_PER_FRAME = PHYSICS_HZ // int(FPS)  # 8
-# Dodge manoeuvre (INTERIM, awaiting Pavan: decisions_log 34). A position setpoint only: an earlier
-# 8 m/s velocity feed-forward rolled the CF2X past 180 degrees and put it on the floor. This version
-# stays upright but is slow (about 4 cm of sideways movement 0.3 s after the trigger).
-SIDESTEP_M = 0.45
+# Dodge manoeuvre (decisions_log 34, Pavan chose "slower but stable", 2026-12-06): a position
+# setpoint ramp for the library's DSLPIDControl, no velocity feed-forward (with one the CF2X
+# overshoots by 0.2-1.8 m and can flip). The target distance sets the speed; 0.7 m is the largest
+# with peak roll <= 30 degrees (29.9) and height within 2 cm. That threshold was chosen by Claude
+# after a first hover grid, for Pavan's review. Measured with no object and no model by
+# sim/dodge_profile.py (logs/dodge_profile.json): 1.2 cm sideways 0.2 s after the trigger, 6.3 cm
+# at 0.3 s, 29 cm at 0.5 s. Same manoeuvre for every model (locked decision 20).
+SIDESTEP_M = 0.70
 SIDESTEP_DURATION_S = 0.20
 AFTER_CLOSEST_APPROACH_S = 0.5  # approaching episodes are flown on until the object has gone past
 

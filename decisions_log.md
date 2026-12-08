@@ -136,7 +136,8 @@ Format: date · decision · reason · who decided.
 
 ## 2026-12-01
 
-34. **OPEN: the dodge manoeuvre.** The Phase 9 sidestep added an 8 m/s velocity feed-forward. It rolled the drone past 180 degrees and left it on the floor about 1 m away. **Interim fix:** the feed-forward is removed (0.45 m position setpoint, 0.20 s ramp): upright, height held, but only about 0.8 cm sideways at 0.2 s and 4 cm at 0.3 s. The fly's warnings on smoke-test episodes were about 20-290 ms, so closed-loop dodges will mostly fail with this. The 8.2 side checks assumed an instantaneous sidestep. To be decided by Pavan before any closed-loop result is reported.
+34. **The dodge manoeuvre: slower but stable. DECIDED (2026-12-06).** A position-setpoint sidestep for the library's DSLPIDControl, with no velocity feed-forward. With a feed-forward matched to the ramp, the CF2X moved about twice as fast but overshot by 0.2-1.8 m and sometimes flipped; the old 8 m/s feed-forward flipped it. Parameters: 0.2 s cosine ramp to a 0.7 m target, the same for every model (locked decision 20). The target is the largest with peak roll <= 30 degrees and height within 2 cm. Claude chose that threshold after seeing a first hover grid (0.3-0.6 m), not before; 0.7 m sits just under it (roll 29.9 degrees; 0.8 m: 33.9 degrees). Measured with no object and no model (`sim/dodge_profile.py`). Measured response: sideways 1.2 cm at 0.2 s after the trigger, 6.3 cm at 0.3 s, 16 cm at 0.4 s, 29 cm at 0.5 s. Geometry on 1000 off-centre approach plans (seeds 0-999, not a pre-registered set): dodging away from the hit side clears the object 0% of the time if it starts <= 200 ms before contact, 45% at 300 ms, 98% at 400 ms, 100% from 500 ms (logs/dodge_profile.json). Consequence, stated before any closed-loop result: closed-loop dodge success depends mostly on whether a model warns >= 300-400 ms ahead. The fly circuit's warnings on smoke-test episodes were about 20-290 ms, so it is expected to dodge few looms successfully in closed loop. The CNN is trained to trigger at TTC 0.8 s, so it may do better here.
+    *Decided by:* Pavan ("Slower but stable sidestep", 2026-12-06); parameter rule and values by Claude, for Pavan's review.
 
 35. **Small-budget CNN training (budgets 10, 30), proposed.** The old code kept the model of the fold with the lowest validation loss; a fold with no approaching episode wins that with a model that never triggers. Now: folds stratified by kind, CV gives the median best epoch, the model is trained on all N episodes for that many epochs. This reads prereg `small_budget_rule`, which does not say how the final model is chosen.
     *Decided by:* Claude, for Pavan's review. No sweep results existed.
@@ -154,6 +155,61 @@ Format: date · decision · reason · who decided.
     - The fly gain search is no longer capped at 2.5x the frozen gain.
     - The match verdict says "exceeded" when a CNN lands above the fly's interval, and names the largest budget actually run.
     *Decided by:* Claude, for Pavan's review.
+
+## 2026-12-07 — Finishing the project (Pavan: "take decisions using advisor and complete the project without stopping")
+
+From here on Pavan delegated the remaining decisions to Claude, with each one reviewed by the advisor model. Every entry below is marked that way; none is "Pavan approved".
+
+39. **Closed-loop secondary metrics (prereg `secondary_metrics: dodge_success, crash_rate`), fixed before any result.** `eval/closed_loop_eval.py`, step 4 of `eval.run_sweep`. Models: the real fly (decision 36 gain), the CNN at budget 100 seed 0 (the race model, prereg `race_demo.cnn_training_size: 100`) and at budget 1000 seed 0. Episodes: all 180 test episodes, flown live in `ClosedLoopEnv` with the decision-34 sidestep. Reported per model: dodge success and crash rate on off-centre and head-on looms, false-trigger and crash rate on passing/receding, crash rate over all. Shuffles and other budgets/seeds are not flown (cost); chosen before any open-loop result.
+    *Decided by:* Claude, on Pavan's delegation (2026-12-07), advisor-reviewed.
+
+40. **Shuffles get decision 36's gain procedure.** Decision 29 says every shuffle goes through the real circuit's tuning procedure; since decision 36 changed that procedure, each shuffle now gets the simulator recalibration on the 30 `fly_calibration` episodes (with its own Phase 7 left/right factor) and the 5% no-dodge cap only if needed. Runs in parallel worker processes.
+    *Decided by:* Claude, on Pavan's delegation (2026-12-07), advisor-reviewed.
+
+41. **GPU training environment.** The project's `.venv` has a CPU-only PyTorch 2.15.0; the CNN grid (budgets 10-1000 x 5 seeds x 6 learning-rate / weight-decay pairs) projects to about 100 h on the CPU. A separate `.venv-gpu` (not in Git) holds PyTorch 2.14.1+cu130 (no CUDA wheel exists for 2.15.0) for the RTX 3050; the main `.venv`, `pyproject.toml` and `uv.lock` are unchanged. The full sweep records torch version and device in `final_summary.json` (`provenance`), with the git commit and a hash of uncommitted changes.
+    *Decided by:* Claude, on Pavan's delegation (2026-12-07), advisor-reviewed.
+
+42. **Race demo first, without the test set (decision taken by Pavan, "go with B", 2026-12-06).** `demo/prepare_race.py` makes the two racers by the sweep's own procedures (fly gain by decision 36; CNN budget 100 seed 0 with its 5% no-dodge threshold) on fly_calibration, training-pool and no-dodge seeds only. The race is rendered once and reported as it comes out: no dodge, gain or threshold is changed after seeing it.
+    *Decided by:* Pavan (route B); the no-retuning rule by Claude, advisor-reviewed.
+
+43. **Pretrained ResNet-18 baseline cut from the main run (deviation; plan Section 4 cut order, item 4).** On the RTX 3050 the from-scratch CNN grid alone projects to about 8 h, and the 20 shuffles with decision-36 tuning to about 4 h. A frozen ResNet-18 over 6-frame windows at all five budgets and five seeds would add many hours, and `torchvision` is not installed locally. The from-scratch CNN, the core comparison, is kept. The code path stays (`--include-resnet`); Pavan can run it on Colab with `python -m eval.run_sweep --include-resnet --device cuda` (needs torchvision). Reported as not run. Decided before any test-set result.
+    *Decided by:* Claude, on Pavan's delegation (2026-12-07), advisor-reviewed.
+
+44. **Sweep run settings.** `.venv-gpu/bin/python -u -m eval.run_sweep --budgets 10 30 100 300 1000 --seeds 5 --n-shuffles 20 --device cuda --workers 4`, launched detached (`setsid nohup`), log `logs/jobs/sweep_run.log`. CNN training and thresholds on the GPU; fly circuits, closed loop and robustness on the CPU. If the run dies, it is restarted from the beginning with the same settings (the same pre-registered computation), and that is logged.
+    *Decided by:* Claude, on Pavan's delegation (2026-12-07).
+
+45. **How the results map to the pre-registered readings, written before any sweep result was read (2026-12-07, sweep still running).**
+    - *Wiring (real vs shuffled):* per metric, "real > shuffled" if the one-sided p <= 0.05 (with 20 shuffles: the real circuit at least as good as no more than 0 shuffles, i.e. p = 0.048); otherwise "real ≈ shuffled" for that metric. The headline uses the primary metric (warning time, misses = 0) and side accuracy (the stated expectation from Phase 7); hit and false-alarm rate are reported, not headlined.
+    - *CNN vs fly:* the match rule's verdict decides. "matched/exceeded at N episodes" -> the CNN reaches the fly's early warning with N training episodes (reading c for early warning); "didn't match within 1000" -> the fly keeps the early-warning advantage.
+    - *Robustness:* described per shift as which model loses more warning time from clean to the highest severity; no single winner is declared unless one model loses less on all 5 shifts.
+    - *Closed loop and race:* secondary; reported as measured, with the dodge's 300-400 ms requirement stated beside them.
+    - The readings can differ by comparison (for example real > shuffled on side, while the CNN wins on warning time); each is stated separately.
+    *Decided by:* Claude, on Pavan's delegation (2026-12-07).
+
+46. **Budget-1000 CNN training moved to Colab; sweep resumed with checkpoint reuse (2026-12-07, 23:00).**
+    - *Why:* on the RTX 3050 one budget-1000 seed was extrapolated at ~5.3 h (budget 300 took ~1.6 h per seed), ~26 h for 5 seeds, too late for the report.
+    - *What:* the running sweep is stopped automatically when it reaches `budget=1000 seed=0` (`logs/jobs/stop_at_b1000.sh`); its outputs are backed up to `logs/jobs/sweep1_backup/`. The 5 budget-1000 seeds are trained on Colab with `colab/train_b1000.py` (same `train_budget` recipe, max 30 epochs; GPU name and torch version stored in each checkpoint json). Only the 1,000 training-pool episodes go to Colab; no test, no-dodge or validation episode leaves the laptop.
+    - *Then:* `eval.run_sweep --resume` on the laptop reuses the fly gain (`logs/fly_gain.json`, the same procedure's values: 4.679/4.931, also printed by sweep 1), the 20-row shuffle table and every existing checkpoint, sets all thresholds on the no-dodge set locally and runs every evaluation locally. The fly and CNN test numbers it writes are a deterministic recompute of sweep 1's computation, not a new look; the budget 10-300 rows are compared with the backup and any difference is logged.
+    - *Not done:* budget 1000 and its seeds are not dropped (the 10-300 rows already exist; cutting now would depend on results). If Colab cannot finish, budget 1000 is reported as unfinished.
+    - Budgets 10-300 were trained on the RTX 3050 (torch 2.14.1+cu130); budget 1000 on Colab's GPU. The checkpoint jsons record which.
+    *Decided by:* Claude, on Pavan's request to move to Colab (2026-12-07), advisor-reviewed.
+
+47. **Budget 1000 not run; the evaluation goes ahead with budgets 10-300 (2026-12-08, before any result was read).**
+    - *Why:* Colab could not be got running and the ~26 h local run does not fit the deadline. Pavan's decision ("we'll work with what we have"), taken for compute reasons, not from results. `colab/train_b1000.py` and the notebook stay in the repo, written but not run.
+    - *The grid is unchanged:* budget 1000 is reported as missing, not removed. `eval.run_sweep --resume` can add it later without rerunning anything else.
+    - *Amends decision 45 (match rule reading):* if any budget <= 300 reaches the fly's 95% interval, the verdict is complete (the smallest matching budget decides, so 1000 could not change it). If none does, the result is "not matched within 300; the pre-registered 1000 was not run, so the question stays open at 1000"; it is **not** read as "the fly keeps the early-warning advantage".
+    - *Amends decision 39 (closed loop):* CNN b100 and b300 (seed 0) replace b100 and b1000, i.e. a mid budget and the largest one run. Robustness stays on b100.
+    - *Run:* `.venv-gpu/bin/python -m eval.run_sweep --budgets 10 30 100 300 --seeds 5 --n-shuffles 20 --device cuda --workers 4 --resume` (same device as sweep 1, so thresholds should not move; the rows are compared with `logs/jobs/sweep1_backup/data_efficiency.csv`).
+    *Decided by:* Pavan (skip budget 1000); Claude (the amendments), advisor-reviewed.
+
+48. **Readings of the results, by the rules of decisions 45 and 47 (2026-12-08, after the run).**
+    - *Wiring:* real ≈ shuffled on all four measures (lowest p = 0.143, dodge side). The Phase II synthetic advantage in dodge side (docs/11) was not reproduced in the simulator.
+    - *Fly vs CNN:* match rule "exceeded at 10 episodes" -> the CNN wins early warning at the smallest budget; budget 1000 cannot change this (decision 47).
+    - *Robustness:* no single winner (the fly loses less warning under texture, distractors and noise; the CNN's warning grows under blur and it fires on everything under lower contrast). Observed: the fly's false-alarm rate stays 6-8% under every shift, the CNN's rises to 24%.
+    - *Overall:* the pre-registered hypothesis is not supported in this simulator ("CNN beats fly" reading, docs/01). The "architecture, not wiring" clause of the real ≈ shuffled reading is not used, because there is no advantage over the CNN to explain.
+    - *Checks:* the resumed run reproduced sweep 1's 20 CNN rows exactly (`logs/jobs/sweep1_backup/data_efficiency.csv`); no threshold changed. The verdict does not depend on misses = 0 ms (fly on caught looms: 155 ms).
+    - *Wording:* plan task 14.3 gives Pavan the final say on wording; the substance follows from the rules above.
+    *Decided by:* Claude, by the pre-set rules; advisor-reviewed.
 
 ## Still open from earlier planning (see `06_open_items.md`)
 

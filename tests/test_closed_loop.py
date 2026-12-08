@@ -132,8 +132,8 @@ def test_sidestep_keeps_the_drone_upright_and_ends_one_step_sideways():
             plan = plan_episode("receding", 60015)
             env.run_episode(plan, _Scripted(0, threat))
             s = np.array(states)
-            assert np.degrees(np.abs(s[:, 7:9])).max() < 45.0  # roll and pitch
-            assert np.abs(s[:, 2] - DRONE_POS[2]).max() < 0.1  # keeps its height
+            assert np.degrees(np.abs(s[:, 7:9])).max() < 32.0  # roll and pitch (selection rule: <= 30)
+            assert np.abs(s[:, 2] - DRONE_POS[2]).max() < 0.02  # keeps its height
             assert np.isclose(s[-1, 1], sign * SIDESTEP_M, atol=0.08)
             assert np.abs(s[:, 1]).max() < SIDESTEP_M + 0.08
     finally:

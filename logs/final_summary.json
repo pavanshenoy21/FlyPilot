@@ -1,0 +1,189 @@
+{
+  "smoke": false,
+  "provenance": {
+    "git_head": "e5461700cf3aa5c5f8c01cc8ba310b9feff8c622",
+    "uncommitted_diff_sha256": "5a0d39686526032c702569c9ec643bab33e8e3f7b785f462fd6d9a2a351b88c1",
+    "untracked_files": [
+      "colab/train_b1000.ipynb",
+      "colab/train_b1000.py",
+      "demo/prepare_race.py",
+      "docs/13_final_report.md",
+      "eval/closed_loop_eval.py",
+      "eval/report_figures.py",
+      "logs/checkpoints/cnn_from_scratch_b100_s0.json",
+      "logs/checkpoints/cnn_from_scratch_b100_s0.pt",
+      "logs/checkpoints/cnn_from_scratch_b100_s1.json",
+      "logs/checkpoints/cnn_from_scratch_b100_s1.pt",
+      "logs/checkpoints/cnn_from_scratch_b100_s2.json",
+      "logs/checkpoints/cnn_from_scratch_b100_s2.pt",
+      "logs/checkpoints/cnn_from_scratch_b100_s3.json",
+      "logs/checkpoints/cnn_from_scratch_b100_s3.pt",
+      "logs/checkpoints/cnn_from_scratch_b100_s4.json",
+      "logs/checkpoints/cnn_from_scratch_b100_s4.pt",
+      "logs/checkpoints/cnn_from_scratch_b10_s0.json",
+      "logs/checkpoints/cnn_from_scratch_b10_s0.pt",
+      "logs/checkpoints/cnn_from_scratch_b10_s1.json",
+      "logs/checkpoints/cnn_from_scratch_b10_s1.pt",
+      "logs/checkpoints/cnn_from_scratch_b10_s2.json",
+      "logs/checkpoints/cnn_from_scratch_b10_s2.pt",
+      "logs/checkpoints/cnn_from_scratch_b10_s3.json",
+      "logs/checkpoints/cnn_from_scratch_b10_s3.pt",
+      "logs/checkpoints/cnn_from_scratch_b10_s4.json",
+      "logs/checkpoints/cnn_from_scratch_b10_s4.pt",
+      "logs/checkpoints/cnn_from_scratch_b300_s0.json",
+      "logs/checkpoints/cnn_from_scratch_b300_s0.pt",
+      "logs/checkpoints/cnn_from_scratch_b300_s1.json",
+      "logs/checkpoints/cnn_from_scratch_b300_s1.pt",
+      "logs/checkpoints/cnn_from_scratch_b300_s2.json",
+      "logs/checkpoints/cnn_from_scratch_b300_s2.pt",
+      "logs/checkpoints/cnn_from_scratch_b300_s3.json",
+      "logs/checkpoints/cnn_from_scratch_b300_s3.pt",
+      "logs/checkpoints/cnn_from_scratch_b300_s4.json",
+      "logs/checkpoints/cnn_from_scratch_b300_s4.pt",
+      "logs/checkpoints/cnn_from_scratch_b30_s0.json",
+      "logs/checkpoints/cnn_from_scratch_b30_s0.pt",
+      "logs/checkpoints/cnn_from_scratch_b30_s1.json",
+      "logs/checkpoints/cnn_from_scratch_b30_s1.pt",
+      "logs/checkpoints/cnn_from_scratch_b30_s2.json",
+      "logs/checkpoints/cnn_from_scratch_b30_s2.pt",
+      "logs/checkpoints/cnn_from_scratch_b30_s3.json",
+      "logs/checkpoints/cnn_from_scratch_b30_s3.pt",
+      "logs/checkpoints/cnn_from_scratch_b30_s4.json",
+      "logs/checkpoints/cnn_from_scratch_b30_s4.pt",
+      "logs/data_efficiency.csv",
+      "logs/demo/checkpoints/cnn_from_scratch_b100_s0.json",
+      "logs/demo/checkpoints/cnn_from_scratch_b100_s0.pt",
+      "logs/demo/fly_gain.json",
+      "logs/demo/fly_recalibration.csv",
+      "logs/demo/race_inputs.json",
+      "logs/dodge_profile.json",
+      "logs/fly_gain.json",
+      "logs/sim_shuffle_results.csv",
+      "report/build_final_deck.py",
+      "report/build_report_docx.js",
+      "sim/dodge_profile.py"
+    ],
+    "torch": "2.14.1+cu130",
+    "device": "cuda"
+  },
+  "fly_gain": {
+    "left": 4.679395538611416,
+    "right": 4.931493069536691
+  },
+  "fly_gain_source": "simulator recalibration exceeded 5% FA on no-dodge set; lowered to cap",
+  "fly_sim_recalibrated_gain": {
+    "left": 17.32230434825551,
+    "right": 18.25552534231305
+  },
+  "fly_no_dodge_fa": 0.05,
+  "fly_main": {
+    "n_episodes": 150,
+    "hit_rate": 0.86,
+    "false_alarm_rate": 0.08,
+    "side_accuracy": 0.6511627906976745,
+    "ttc_mean_ms": 133.63247952888725,
+    "ttc_median_ms": 144.7978220009581,
+    "ttc_ci95_ms": [
+      108.38283444168057,
+      160.0417562986807
+    ],
+    "ttc_mean_hits_ms": 155.38660410335726
+  },
+  "fly_head_on": {
+    "n_episodes": 30,
+    "hit_rate": 0.9333333333333333,
+    "false_alarm_rate": NaN,
+    "side_accuracy": 1.0,
+    "ttc_mean_ms": 132.218801104797,
+    "ttc_median_ms": 147.84012940958564,
+    "ttc_ci95_ms": [
+      108.18665844567332,
+      153.75325382857264
+    ],
+    "ttc_mean_hits_ms": 141.66300118371106
+  },
+  "shuffle_rank": {
+    "ttc_mean_ms": {
+      "real": 133.63247952888725,
+      "shuffled_mean": 134.4750561518629,
+      "shuffled_sd": 8.616524233077662,
+      "shuffled_min": 111.32276108145308,
+      "shuffled_max": 147.56188713381664,
+      "real_beats_share": 0.35,
+      "p_one_sided": 0.6666666666666666
+    },
+    "side_accuracy": {
+      "real": 0.6511627906976745,
+      "shuffled_mean": 0.5044956206584112,
+      "shuffled_sd": 0.10389496157058747,
+      "shuffled_min": 0.2857142857142857,
+      "shuffled_max": 0.6904761904761905,
+      "real_beats_share": 0.9,
+      "p_one_sided": 0.14285714285714285
+    },
+    "hit_rate": {
+      "real": 0.86,
+      "shuffled_mean": 0.849,
+      "shuffled_sd": 0.019973666874689103,
+      "shuffled_min": 0.8,
+      "shuffled_max": 0.88,
+      "real_beats_share": 0.725,
+      "p_one_sided": 0.38095238095238093
+    },
+    "false_alarm_rate": {
+      "real": 0.08,
+      "shuffled_mean": 0.07250000000000002,
+      "shuffled_sd": 0.013717065820970683,
+      "shuffled_min": 0.05,
+      "shuffled_max": 0.1,
+      "real_beats_share": 0.325,
+      "p_one_sided": 0.8571428571428571
+    }
+  },
+  "closed_loop": [
+    {
+      "model_name": "real_fly",
+      "n_off_centre": 50,
+      "dodge_success_off_centre": 0.04,
+      "crash_rate_off_centre": 0.96,
+      "triggered_off_centre": 0.86,
+      "n_head_on": 30,
+      "dodge_success_head_on": 0.0,
+      "crash_rate_head_on": 1.0,
+      "n_passing_receding": 100,
+      "false_trigger_rate": 0.08,
+      "crash_rate_passing_receding": 0.0,
+      "crash_rate_all": 0.43333333333333335
+    },
+    {
+      "model_name": "cnn_from_scratch_b100",
+      "n_off_centre": 50,
+      "dodge_success_off_centre": 0.9,
+      "crash_rate_off_centre": 0.0,
+      "triggered_off_centre": 1.0,
+      "n_head_on": 30,
+      "dodge_success_head_on": 1.0,
+      "crash_rate_head_on": 0.0,
+      "n_passing_receding": 100,
+      "false_trigger_rate": 0.07,
+      "crash_rate_passing_receding": 0.0,
+      "crash_rate_all": 0.0
+    },
+    {
+      "model_name": "cnn_from_scratch_b300",
+      "n_off_centre": 50,
+      "dodge_success_off_centre": 0.94,
+      "crash_rate_off_centre": 0.0,
+      "triggered_off_centre": 1.0,
+      "n_head_on": 30,
+      "dodge_success_head_on": 1.0,
+      "crash_rate_head_on": 0.0,
+      "n_passing_receding": 100,
+      "false_trigger_rate": 0.07,
+      "crash_rate_passing_receding": 0.0,
+      "crash_rate_all": 0.0
+    }
+  ],
+  "n_test_main": 150,
+  "n_test_head_on": 30
+}

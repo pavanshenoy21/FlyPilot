@@ -63,7 +63,9 @@ def test_fly_threshold_gain():
 
 
 def test_match_rule():
-    assert match_rule({10: 120.0, 30: 150.0, 100: 185.0}, (175.0, 200.0)) == "matched_at_100_episodes"
+    assert (
+        match_rule({10: 120.0, 30: 150.0, 100: 185.0}, (175.0, 200.0)) == "matched_at_100_episodes"
+    )
     assert match_rule({10: 100.0, 1000: 150.0}, (175.0, 200.0)) == "didn't match within 1000"
     assert match_rule({10: 100.0, 30: 150.0}, (175.0, 200.0)) == "didn't match within 30"
     assert match_rule({100: 240.0}, (175.0, 200.0)) == "exceeded_at_100_episodes"
@@ -158,8 +160,18 @@ def test_all_robustness_shifts():
 def test_eval_plots(tmp_path: Path):
     df = pd.DataFrame(
         [
-            {"model_name": "cnn_from_scratch", "budget": 10, "ttc_mean_ms": 120.0, "false_alarm_rate": 0.04},
-            {"model_name": "cnn_from_scratch", "budget": 100, "ttc_mean_ms": 175.0, "false_alarm_rate": 0.03},
+            {
+                "model_name": "cnn_from_scratch",
+                "budget": 10,
+                "ttc_mean_ms": 120.0,
+                "false_alarm_rate": 0.04,
+            },
+            {
+                "model_name": "cnn_from_scratch",
+                "budget": 100,
+                "ttc_mean_ms": 175.0,
+                "false_alarm_rate": 0.03,
+            },
         ]
     )
     p1 = plot_data_efficiency(df, 185.0, (170.0, 200.0), 0.01, path=tmp_path / "de.png")
@@ -167,8 +179,18 @@ def test_eval_plots(tmp_path: Path):
 
     rdf = pd.DataFrame(
         [
-            {"model_name": "real_fly", "condition": "pixel_noise", "severity_idx": 1, "ttc_mean_ms": 180.0},
-            {"model_name": "real_fly", "condition": "pixel_noise", "severity_idx": 2, "ttc_mean_ms": 160.0},
+            {
+                "model_name": "real_fly",
+                "condition": "pixel_noise",
+                "severity_idx": 1,
+                "ttc_mean_ms": 180.0,
+            },
+            {
+                "model_name": "real_fly",
+                "condition": "pixel_noise",
+                "severity_idx": 2,
+                "ttc_mean_ms": 160.0,
+            },
         ]
     )
     p2 = plot_robustness_heatmap(rdf, path=tmp_path / "rob.png")
@@ -199,6 +221,11 @@ def test_run_sweep_end_to_end_smoke(tmp_path: Path, monkeypatch):
             EpisodeSpec("approaching", 50150, "head_on"),
         ],
     )
+    monkeypatch.setattr(
+        rs,
+        "fly_calibration_specs",
+        lambda: [EpisodeSpec("approaching", 10000, "off_centre"), EpisodeSpec("passing", 10010)],
+    )
     monkeypatch.setattr(rs, "SHIFT_CONDITIONS", ("pixel_noise",))
 
     summary = rs.run_all(
@@ -221,9 +248,35 @@ def test_run_sweep_end_to_end_smoke(tmp_path: Path, monkeypatch):
     assert (tmp_path / "robustness.csv").exists()
     assert (tmp_path / "sim_shuffle_results.csv").exists()
     assert (tmp_path / "final_summary.json").exists()
+    assert {r["model_name"] for r in summary["closed_loop"]} == {"real_fly", "cnn_from_scratch_b10"}
+    assert summary["provenance"]["git_head"]
+    assert (tmp_path / "closed_loop_episodes.csv").exists()
     assert (tmp_path / "data_efficiency.png").exists()
     assert (tmp_path / "robustness_heatmap.png").exists()
+    assert (tmp_path / "fly_gain.json").exists()
 
+    # --resume (decisions_log 46): reuses gain, shuffles and checkpoints, and gives the same rows
+    first = pd.read_csv(tmp_path / "data_efficiency.csv")
+
+    def must_not_run(*a, **k):
+        raise AssertionError("should have been reused")
+
+    monkeypatch.setattr(rs, "train_budget", must_not_run)
+    monkeypatch.setattr(rs, "fly_evaluation_gain", must_not_run)
+    monkeypatch.setattr(rs, "_shuffle_row", must_not_run)
+    again = rs.run_all(
+        budgets=(10,),
+        n_seeds=1,
+        n_shuffles=1,
+        include_resnet=False,
+        device="cpu",
+        workers=1,
+        out_dir=tmp_path,
+        max_epochs=1,
+        resume=True,
+    )
+    pd.testing.assert_frame_equal(first, pd.read_csv(tmp_path / "data_efficiency.csv"))
+    assert json.dumps(again["fly_main"]) == json.dumps(summary["fly_main"])  # NaN-safe
 
 
 def test_simulator_recalibration_uses_the_frozen_rule(monkeypatch):
@@ -252,3 +305,62 @@ def test_simulator_recalibration_uses_the_frozen_rule(monkeypatch):
     assert gain["left"] == gain["right"]
     assert table.score.max() == 10
     assert set(table.index) == set(settings()["grid"])
+
+
+def test_closed_loop_summary_scores_each_episode_class():
+    import pandas as pd
+
+    from eval.closed_loop_eval import summarise
+
+    rows = pd.DataFrame(
+        [
+            {
+                "model_name": "m",
+                "kind": "approaching",
+                "subset": "off_centre",
+                "triggered": True,
+                "crashed": False,
+                "dodge_success": True,
+            },
+            {
+                "model_name": "m",
+                "kind": "approaching",
+                "subset": "off_centre",
+                "triggered": False,
+                "crashed": True,
+                "dodge_success": False,
+            },
+            {
+                "model_name": "m",
+                "kind": "approaching",
+                "subset": "head_on",
+                "triggered": True,
+                "crashed": True,
+                "dodge_success": False,
+            },
+            {
+                "model_name": "m",
+                "kind": "passing",
+                "subset": None,
+                "triggered": True,
+                "crashed": False,
+                "dodge_success": False,
+            },
+        ]
+    )
+    out = summarise(rows).iloc[0]
+    assert out.dodge_success_off_centre == 0.5
+    assert out.crash_rate_off_centre == 0.5
+    assert out.dodge_success_head_on == 0.0
+    assert out.false_trigger_rate == 1.0
+    assert out.crash_rate_passing_receding == 0.0
+    assert out.crash_rate_all == 0.5
+
+
+def test_closed_loop_never_trigger_is_hit_on_looms():
+    from eval.closed_loop_eval import run_closed_loop
+    from sim.seeds import smoke_test_specs
+
+    specs = [sp for sp in smoke_test_specs() if sp.kind == "approaching"][:2]
+    rows = run_closed_loop([{"name": "never", "kind": "never"}], specs, workers=1)
+    assert rows.crashed.all() and not rows.triggered.any()

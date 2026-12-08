@@ -8,3 +8,4 @@ Visual stimuli, PyBullet drone simulation, episode caching, and closed-loop flig
 - `seeds.py` — Disjoint seed splits (`fly_calibration`, nested `cnn_training_pool` 10–1000, `validation`, `shared_no_dodge_threshold_set`, `test`, `smoke_test`) saved to `logs/seed_sets.json`.
 - `cache.py` — Compressed `.npz` episode disk cache under `sim/cache/` (gitignored), keyed by `GENERATOR_VERSION` + SHA-256 of the `episodes` block in `configs/prereg.yaml`.
 - `closed_loop.py` — 240 Hz PyBullet `ClosedLoopEnv` (`CtrlAviary` + `DSLPIDControl`), fixed sidestep setpoint (`sidestep_target`), stateful `StreamingFlyController`, and `score_episode()`.
+- `dodge_profile.py` — measures the fixed sidestep with no object and no model (roll / height per target, sideways response, warning needed to clear); writes `logs/dodge_profile.json` (decisions_log 34).

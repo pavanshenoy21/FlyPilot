@@ -1,0 +1,63 @@
+{
+  "sidestep": {
+    "target_m": 0.7,
+    "ramp_s": 0.2,
+    "velocity_feed_forward": false
+  },
+  "selection_rule": "largest target with peak roll/pitch <= 30 deg and height within 2 cm (chosen by Claude after a first hover grid, 0.3-0.6 m; for Pavan's review)",
+  "targets": {
+    "0.6_m": {
+      "max_roll_pitch_deg": 25.9,
+      "max_height_change_m": 0.007,
+      "overshoot_m": 0.033
+    },
+    "0.7_m": {
+      "max_roll_pitch_deg": 29.9,
+      "max_height_change_m": 0.009,
+      "overshoot_m": 0.038
+    },
+    "0.8_m": {
+      "max_roll_pitch_deg": 33.9,
+      "max_height_change_m": 0.012,
+      "overshoot_m": 0.044
+    },
+    "0.9_m": {
+      "max_roll_pitch_deg": 37.8,
+      "max_height_change_m": 0.015,
+      "overshoot_m": 0.051
+    },
+    "1.0_m": {
+      "max_roll_pitch_deg": 41.7,
+      "max_height_change_m": 0.019,
+      "overshoot_m": 0.058
+    },
+    "1.2_m": {
+      "max_roll_pitch_deg": 49.7,
+      "max_height_change_m": 0.035,
+      "overshoot_m": 0.153
+    }
+  },
+  "sideways_m_after_trigger": {
+    "0.1s": 0.0,
+    "0.2s": 0.012,
+    "0.3s": 0.063,
+    "0.4s": 0.161,
+    "0.5s": 0.292,
+    "0.75s": 0.597,
+    "1.0s": 0.697
+  },
+  "off_centre_plans_cleared_if_dodge_starts_this_long_before_contact": {
+    "plans": "plan_episode('approaching', seed, subset='off_centre'), seeds 0-999",
+    "50_ms": 0.0,
+    "100_ms": 0.0,
+    "150_ms": 0.0,
+    "200_ms": 0.0,
+    "250_ms": 0.051,
+    "300_ms": 0.45,
+    "400_ms": 0.976,
+    "500_ms": 1.0,
+    "600_ms": 1.0,
+    "800_ms": 1.0,
+    "1000_ms": 1.0
+  }
+}

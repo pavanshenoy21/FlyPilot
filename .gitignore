@@ -9,6 +9,8 @@ docs/06_open_items.md
 docs/07_phased_implementation_plan.md
 Fly_Wired_AI_EL_Abstract_1.docx
 FlyPilot_EL_Phase1.pptx
+FlyPilot_EL_Final.pptx
+FlyPilot_Final_Report.docx
 
 # Large downloaded FlyWire data (Phase 2B)
 connectome/data/raw/
@@ -22,3 +24,4 @@ __pycache__/
 # Smoke-run outputs (pipeline checks, not results)
 logs/smoke/
 notebooks/figures/*_smoke*
+logs/jobs/

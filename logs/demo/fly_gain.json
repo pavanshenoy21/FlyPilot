@@ -1,0 +1,14 @@
+{
+  "gain": {
+    "left": 4.679395538611416,
+    "right": 4.931493069536691
+  },
+  "no_dodge_fa": 0.05,
+  "source": "simulator recalibration exceeded 5% FA on no-dodge set; lowered to cap",
+  "sim_gain": {
+    "left": 17.32230434825551,
+    "right": 18.25552534231305
+  },
+  "sim_no_dodge_fa": 0.23,
+  "note": "values from the 2026-12-07 prepare_race run log (stopped during CNN training); sim_no_dodge_fa from logs/fly_recalibration.json"
+}

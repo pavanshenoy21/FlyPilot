@@ -1,0 +1,16 @@
+{
+  "fly_gain": {
+    "left": 4.679395538611416,
+    "right": 4.931493069536691
+  },
+  "fly_gain_source": "simulator recalibration exceeded 5% FA on no-dodge set; lowered to cap",
+  "fly_no_dodge_fa": 0.05,
+  "fly_sim_recalibrated_gain": {
+    "left": 17.32230434825551,
+    "right": 18.25552534231305
+  },
+  "cnn_checkpoint": "logs/demo/checkpoints/cnn_from_scratch_b100_s0.pt",
+  "cnn_threshold": 0.062462015904691484,
+  "cnn_no_dodge_fa": 0.05,
+  "note": "prepared without the test set, before the full sweep (demo first, 2026-12-06)"
+}

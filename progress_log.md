@@ -571,3 +571,44 @@ What this means:
 - New test: `test_simulator_recalibration_uses_the_frozen_rule`.
 - **Checks:** full suite 199 passed (took 19 min); ruff clean on changed files.
 - **Not done:** the full sweep (still waiting on decision 34). The recalibration was run alone on its own seeds, not the sweep.
+
+## 2026-12-06 — Decision 34 applied (dodge: slower but stable)
+- Measured the CF2X sidestep with no object and no model: target 0.3-1.2 m, ramp 0.2-0.5 s, with and without a velocity feed-forward. Feed-forward: faster but overshoots 0.2-1.8 m, roll up to 180 degrees. Without: always upright; the target distance sets the speed.
+- `sim/closed_loop.py`: `SIDESTEP_M` 0.45 -> 0.70 (largest target with peak roll <= 30 degrees and height within 2 cm; Claude chose that threshold after a first hover grid, for Pavan's review), ramp 0.20 s, no feed-forward. Sideways 6.3 cm at 0.3 s, 29 cm at 0.5 s after the trigger (before: 4 cm at 0.3 s).
+- New `sim/dodge_profile.py` (`python -m sim.dodge_profile`) writes `logs/dodge_profile.json`: roll / height per target 0.6-1.2 m, response curve and warning needed to clear: 0% at <= 200 ms, 45% at 300 ms, 98% at 400 ms (1000 off-centre plans, seeds 0-999).
+- `tests/test_closed_loop.py`: sidestep test now asserts roll < 32 degrees and height within 2 cm. **Checks:** `tests/test_closed_loop.py` 6 passed, `tests/test_race_demo.py` 1 passed; ruff clean. Full suite not re-run.
+- README: sidestep description updated; the "do not run the full sweep yet" hold stays, now because closed-loop dodge success / crash rate are missing from it.
+- **Expected, not yet measured:** with this dodge, the fly's 20-290 ms warnings (smoke episodes) will rarely clear a loom in closed loop.
+- **Open:** closed-loop dodge success / crash rate is still not in `eval.run_sweep`. The committed `race_demo*` figures still come from an untrained CNN and the old sidestep.
+
+## 2026-12-06/07 — Race prep (route B), closed-loop metrics, GPU environment, full sweep launched
+Pavan: "go with B" (race demo first), then "take decisions using advisor and complete the project without stopping". Decisions 39-44 logged.
+- `eval/threshold.py`: `fly_evaluation_gain` (decision 36 procedure in one place; used by the sweep, the shuffles and the race prep).
+- `demo/prepare_race.py`: the race's racers without the test set: fly gain 4.68 / 4.93 (recalibrated gain 17.78 gave 23% no-dodge false alarms, so lowered to the 5% cap; no-dodge FA exactly 5%), CNN budget 100 seed 0 with its 5% threshold. `demo/race_demo.py` takes the sweep's models if present, else these.
+- `eval/closed_loop_eval.py` + sweep step 4: dodge success and crash rate (prereg secondary metrics) for the fly and the CNN at budgets 100 and 1000, seed 0, on all 180 test episodes (decision 39).
+- `eval/run_sweep.py`: shuffles get the decision-36 procedure with their own left/right factor, in parallel worker processes (decision 40); `provenance` (git HEAD, hash of uncommitted diff, torch, device) in `final_summary.json`.
+- `eval/report_figures.py`: Phase 14 tables (`logs/results_tables.md`) and figures (`sim_shuffle_comparison.png`, `closed_loop_results.png`) from the sweep's files only.
+- Environment (decision 41): `.venv-gpu` (not in Git) with PyTorch 2.14.1+cu130 for the RTX 3050; CNN epoch 0.056 s per episode vs 0.8 s on the CPU. Main `.venv` unchanged.
+- ResNet-18 cut from the main run (decision 43, plan cut order).
+- **Checks:** full suite 201 passed (before the full sweep launch); ruff clean on changed files.
+- **Full sweep launched 2026-12-07** (decision 44), log `logs/jobs/sweep_run.log`, PID in `logs/jobs/sweep_run.pid`. First full read of the test set.
+
+## 2026-12-07 — Race demo rendered (Phase 13, route B), reported as it came out
+- Racers from `demo.prepare_race` (no test set): fly gain 4.68 / 4.93; CNN budget 100 seed 0 (GPU, lr 1e-3, wd 1e-2, 15 epochs), threshold 0.0625; both exactly 5% false alarms on the no-dodge set.
+- `python -m demo.race_demo` (seeds 70001-70005, hit drone is out): **CNN 5/5, fly 1/5.** The fly passed the first distractor, then on the first loom (70002) fired 170 ms before contact, dodged the correct way and was hit (clearance -2 mm). The CNN fired 1,007 / 1,055 / 793 ms before contact on the three looms and cleared each by 0.43-0.52 m. Re-flying the three looms for the fly alone (deterministic, for the record only): no trigger before impact on 70004 and 70005.
+- As predicted in decisions_log 34: the stable sidestep needs about 300-400 ms of warning; the fly's 12 x 12 grid sees the object grow only in the last few hundred ms. Nothing was retuned after the race (decision 42).
+- Outputs: `notebooks/figures/race_demo.mp4`, `.gif`, `race_demo_still.png` (replace the earlier untrained-CNN versions).
+
+### 2026-12-08 02:56 — Sweep 1 stopped at budget 1000 (decision 46)
+- Sweep 1 (started 2026-12-07 09:37) finished: fly calibration and evaluation, 20 shuffles (`logs/sim_shuffle_results.csv`, 20 rows), CNN budgets 10/30/100/300 × 5 seeds (`logs/data_efficiency.csv`, 20 rows). Stopped automatically at `budget=1000 seed=0`; outputs backed up to `logs/jobs/sweep1_backup/`.
+- Added `eval.run_sweep --resume` (reuses `logs/fly_gain.json`, a complete shuffle table and existing checkpoints; thresholds and evaluation always recomputed locally). Test: the sweep smoke test now reruns with `resume=True` and checks that nothing is retrained and the rows are identical.
+- Added `colab/train_b1000.py` and `colab/train_b1000.ipynb` (training only; bundle `logs/jobs/flypilot_colab_b1000.zip` = code + the 1,000 training episodes). Waiting for Pavan's Colab run.
+- Results not yet read or written up.
+
+### 2026-12-08 — Sweep resumed and finished; Phase 14-15 done
+- Resumed sweep (`--budgets 10 30 100 300 --resume`, RTX 3050, 06:53-09:47): reused fly gain, 20 shuffles and 20 checkpoints; data_efficiency rows identical to sweep 1; no threshold changed. Budget 1000 not run (decision 47).
+- Results (`logs/results_tables.md`): fly 134 ms warning (95% CI 108-160), 86% hits, 8% FA; CNN 421/829/932/982 ms at 10/30/100/300 episodes; match rule "exceeded at 10 episodes". Real vs shuffled: no measure at p <= 0.05 (side 65% vs 50%, p = 0.143). Closed loop: fly 4% off-centre dodge success, 43% crash rate; CNN b100/b300 90%/94%, 0% crashes. Robustness: no single winner (decision 48).
+- Phase 14: `eval.report_figures` -> tables and figures. Phase 15: `docs/13_final_report.md` filled; `FlyPilot_Final_Report.docx` (report/build_report_docx.js); `FlyPilot_EL_Final.pptx` (report/build_final_deck.py, 22 slides, validated, checked visually).
+- Left for Pavan: commits, reference check on Google Scholar (15.3), team roles (15.4), rehearsal (Phase 16).
+- Provenance: no file under `eval/ sim/ fly/ models/ configs/ connectome/` changed after the resumed sweep was launched (checked with `find -newer logs/jobs/sweep2_run.pid`); only docs, the report, the deck/Word builders and figures did. The sweep's recorded diff hash refers to the uncommitted tree at launch.
+- Final checks: 201 tests pass, ruff clean; deck passes the pptx validator and was checked page by page; Word report rendered and checked.

@@ -19,11 +19,13 @@ Bio-Insp EL/
 ├── docs/                         Planning documents 01-09 + G1/G3/Phase II reports (10-12)
 ├── configs/                      prereg.yaml (frozen at Gate G4), lif_params.yaml, data_version.yaml
 ├── connectome/                   build_subgraph.py, analyze_subgraph.py, asymmetry_check.py, probe_receptive_fields.py
-├── sim/                          env_check.py, stimuli.py, episodes.py, seeds.py, cache.py, closed_loop.py
+├── sim/                          env_check.py, stimuli.py, episodes.py, seeds.py, cache.py, closed_loop.py, dodge_profile.py
 ├── fly/                          lif.py, frontend.py, receptive_fields.py, circuit.py, calibrate.py, side_gain.py, heldout.py, shuffle*.py
 ├── models/                       window.py, cnn.py, resnet_temporal.py, train.py
-├── eval/                         threshold.py, metrics.py, shifts.py, plots.py, run_sweep.py
-├── demo/                         pitch_figures.py, phase2_demo.py, race_demo.py
+├── eval/                         threshold.py, metrics.py, shifts.py, plots.py, run_sweep.py, closed_loop_eval.py, report_figures.py
+├── demo/                         pitch_figures.py, phase2_demo.py, prepare_race.py, race_demo.py
+├── report/                       build_final_deck.py (final slides), interpretation.md, build_report_docx.js
+├── colab/                        train_b1000.py/.ipynb (budget 1000, not run)
 ├── tests/                        19 pytest files (197 tests)
 ├── notebooks/figures/            Generated figures, GIFs, and MP4 clips
 ├── logs/                         Calibration, shuffle, episode checks, and seed_sets.json
@@ -89,10 +91,12 @@ Excludes `CLAUDE.md`, documents 01-07 in `docs/`, the abstract and the original 
 | `pyproject.toml` | Phase 1.3 | Pinned Python 3.12 dependencies (PyTorch CPU, NumPy, PyBullet, gym-pybullet-drones, pytest, ruff) |
 | `connectome/` | Phase 2–3 | FlyWire subgraph extraction (`build_subgraph.py`, `analyze_subgraph.py`, `asymmetry_check.py`, `probe_receptive_fields.py`), `data/subgraph_v783/` (tracked), `data/raw/` (gitignored) |
 | `fly/` | Phase 4–7 | `lif.py`, `frontend.py`, `receptive_fields.py`, `circuit.py`, `calibrate.py`, `side_gain.py`, `heldout.py`, `shuffle.py`, `shuffle_eval.py`, `shuffle_figure.py` |
-| `sim/` | Phase 5, 8, 9 | `env_check.py`, `stimuli.py`, `episodes.py`, `seeds.py`, `cache.py`, `closed_loop.py` |
+| `sim/` | Phase 5, 8, 9 | `env_check.py`, `stimuli.py`, `episodes.py`, `seeds.py`, `cache.py`, `closed_loop.py`, `dodge_profile.py` (measures the fixed sidestep, decisions_log 34) |
 | `models/` | Phase 10 | `window.py`, `cnn.py` (`SmallCNN`, `TorchWindowController`), `resnet_temporal.py` (`ResNet18Temporal`), `train.py` (`EpisodeWindowDataset`, `train_budget`) |
-| `eval/` | Phase 11–14 | `threshold.py`, `metrics.py`, `shifts.py`, `plots.py`, `run_sweep.py` |
-| `demo/` | Phase 1, 7, 13 | `pitch_figures.py`, `phase2_demo.py`, `race_demo.py` |
+| `eval/` | Phase 11–14 | `threshold.py`, `metrics.py`, `shifts.py`, `plots.py`, `run_sweep.py`, `closed_loop_eval.py` (dodge success, crash rate), `report_figures.py` (Phase 14 tables and figures) |
+| `demo/` | Phase 1, 7, 13 | `pitch_figures.py`, `phase2_demo.py`, `prepare_race.py` (racers without the test set), `race_demo.py` |
+| `report/` | Phase 15 | `build_final_deck.py` (final deck from the Phase I template and logs/), `interpretation.md`, `build_report_docx.js` (Word version of docs/13) |
+| `colab/` | Phase 14 | `train_b1000.py`, `train_b1000.ipynb`: budget-1000 CNN training on Colab (written, not run; decisions_log 46-47) |
 | `configs/` | Phase 1–8 | `prereg.yaml` (frozen at Gate G4), `lif_params.yaml`, `data_version.yaml` |
 | `tests/` | Phase 1–13 | 19 pytest test files (`197` tests) |
 | `notebooks/figures/` | All | Saved PNGs, GIFs, and MP4 clips |

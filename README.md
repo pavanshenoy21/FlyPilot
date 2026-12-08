@@ -7,7 +7,7 @@ FlyPilot rebuilds the fruit fly's looming-escape neural circuit (**LPLC2 + LC4 �
 
 1. **Real fly circuit** (frozen connectome weights, calibrated via a single pre-registered gain)
 2. **Shuffled fly circuit** (20 degree-preserving configuration-model rewirings)
-3. **From-scratch CNN** (`SmallCNN`, primary deep-learning baseline trained across 10–1,000 episodes)
+3. **From-scratch CNN** (`SmallCNN`, primary deep-learning baseline trained across 10–300 episodes; the planned 1,000 was not run, decisions_log 47)
 4. **Frozen ResNet-18 + GRU temporal head** (`ResNet18Temporal`, secondary reference baseline)
 
 ---
@@ -28,7 +28,7 @@ Camera Frame (128x128 greyscale, 30 fps)
    │
    ▼
 Closed-Loop Drone (sim/closed_loop.py — CtrlAviary + DSLPIDControl at 240 Hz)
-   Fixed-size lateral sidestep (0.45 m position setpoint, identical for all models; interim, see decisions_log 34)
+   Fixed-size lateral sidestep (0.7 m position setpoint over 0.2 s, no velocity feed-forward, identical for all models; decisions_log 34). It is slow: 6.3 cm sideways 0.3 s after the trigger, 29 cm at 0.5 s, so a dodge clears a loom only if it starts about 300-400 ms before contact (`logs/dodge_profile.json`)
    ▼
 Pre-Registered Evaluation (eval/)
    Shared <=5% false-alarm threshold calibration, TTC@trigger, dodge success, data efficiency, 5 robustness shifts
@@ -45,7 +45,7 @@ Pre-Registered Evaluation (eval/)
 | **G3** (Shuffle) | Does real wiring beat degree-preserving rewires? | **PASS** | Real beats **20/20** shuffles on dodge side (**98% vs 47%**, *p* = 0.048); beats **19/20** on tuned warning time (**189 vs 174 ms**, *p* = 0.095, not significant) |
 | **G4** (Prereg) | Pre-registered values frozen before sim sweeps? | **PASS** | Locked Decision 32 Option 1 (`path_side`), disjoint seed sets (`10000–60019`), CNN grid & 5×3 robustness shifts frozen in `configs/prereg.yaml` |
 
-*(Note: All synthetic results above are from Phases 1–7; full 1,000-episode simulator training sweeps are ready to run via `eval.run_sweep`.)*
+*(Note: the table above covers the synthetic phases 1–7. **Simulator results (pre-registered sweep, 2026-12-07/08):** the CNN exceeded the fly's early warning at 10 training episodes (421 vs 134 ms); real wiring was not better than shuffled wiring on any measure (p ≥ 0.143); in closed loop the fly dodged 4% of off-centre looms, the CNN 90–94%. Full tables: `logs/results_tables.md`; write-up: `docs/13_final_report.md`.)*
 
 ---
 
@@ -125,7 +125,7 @@ All commands below assume execution from the repository root (`Bio-Insp EL/`) us
 # Linter check across all source & test folders
 .venv/bin/ruff check sim fly connectome models eval demo tests
 
-# Full automated test suite (197 tests; takes ~3 min due to PyBullet rendering tests)
+# Full automated test suite (201 tests; about 20 min, mostly PyBullet and circuit runs)
 .venv/bin/pytest -q
 ```
 
@@ -166,30 +166,42 @@ All commands below assume execution from the repository root (`Bio-Insp EL/`) us
 
 ### 4. Run Data-Efficiency & Robustness Evaluation Sweeps (`eval.run_sweep`)
 
-> **Do not run the full sweep yet.** It reads the pre-registered test set, and two scoring choices are
-> still open (decisions_log 34 and 36). Use `--smoke` until they are settled.
-`eval.run_sweep` caches rendered PyBullet episodes in `sim/cache/`, calibrates `<= 5%` FA thresholds on `shared_no_dodge_threshold_set`, evaluates the real fly circuit and shuffled fly circuits, trains `SmallCNN` across budgets & seeds, runs all 5×3 robustness shifts, and saves CSVs + plots (`logs/data_efficiency.csv`, `logs/robustness.csv`, `logs/sim_shuffle_results.csv`, `logs/final_summary.json`, `notebooks/figures/data_efficiency.png`, `notebooks/figures/robustness_heatmap.png`).
+> **The full sweep was run once, on 2026-12-07** (decisions_log 44; log `logs/jobs/sweep_run.log`).
+> It reads the pre-registered test set; do not re-run it to "improve" a number. Use `--smoke` for
+> pipeline checks.
+`eval.run_sweep` caches rendered PyBullet episodes in `sim/cache/`, calibrates `<= 5%` FA thresholds on `shared_no_dodge_threshold_set`, evaluates the real fly circuit and shuffled fly circuits (each tuned by the decision-36 procedure), trains `SmallCNN` across budgets & seeds, flies the fly and the CNN (budgets 100 and 1000, seed 0) in closed loop (`logs/closed_loop_summary.csv`), runs all 5×3 robustness shifts, and saves CSVs + plots (`logs/data_efficiency.csv`, `logs/robustness.csv`, `logs/sim_shuffle_results.csv`, `logs/final_summary.json`, `notebooks/figures/data_efficiency.png`, `notebooks/figures/robustness_heatmap.png`).
 
 - **Quick local smoke sweep** (pipeline check on the smoke-test episodes, never the test set; writes to `logs/smoke/`):
   ```bash
   .venv/bin/python -m eval.run_sweep --smoke --budgets 10 --seeds 1 --n-shuffles 2 --max-epochs 3
   ```
-- **Full local sweep (CPU, SmallCNN across 10–1,000 episodes × 5 seeds + 20 shuffles):**
+- **Full local sweep on the RTX 3050 (as run; SmallCNN across 10–300 episodes × 5 seeds + 20 shuffles):**
+  needs a CUDA PyTorch. `.venv` has a CPU-only build (about 100 h for the CNN grid), so the run used a
+  separate `.venv-gpu` (decisions_log 41):
   ```bash
-  .venv/bin/python -m eval.run_sweep --budgets 10 30 100 300 1000 --seeds 5 --workers 4
+  uv venv .venv-gpu --python 3.12
+  uv pip install --python .venv-gpu/bin/python torch==2.14.1 --index-url https://download.pytorch.org/whl/cu130
+  uv pip freeze --python .venv/bin/python | grep -v "^torch" > /tmp/reqs.txt
+  uv pip install --python .venv-gpu/bin/python -r /tmp/reqs.txt
+  .venv-gpu/bin/python -u -m eval.run_sweep --budgets 10 30 100 300 1000 --seeds 5 --n-shuffles 20 --device cuda --workers 4
+  # stopped at budget 1000 (about 5 h per seed on the 3050), then resumed without it (decisions_log 46-47):
+  .venv-gpu/bin/python -u -m eval.run_sweep --budgets 10 30 100 300 --seeds 5 --n-shuffles 20 --device cuda --workers 4 --resume
+  .venv/bin/python -m eval.report_figures   # Phase 14 tables (logs/results_tables.md) and figures
   ```
   *(Note: First run renders ~1,280 PyBullet episodes into `sim/cache/`, which takes ~20–25 min on 4 CPU workers; subsequent runs reuse the cache.)*
-- **Full sweep on Colab A100 (includes ImageNet-pretrained `ResNet18Temporal`):**
+- **Budget 1000 (not run):** train it on Colab with `colab/train_b1000.ipynb` (training only), copy the 10 files into `logs/checkpoints/`, then rerun the resume command with `--budgets 10 30 100 300 1000`; nothing else is retrained.
+- **ResNet-18 baseline (not run; decisions_log 43), on Colab A100 with `torchvision`:**
   ```bash
   python -m eval.run_sweep --budgets 10 30 100 300 1000 --seeds 5 --include-resnet --device cuda --workers 8
   ```
   *(Note: `torchvision` is not installed in the local `.venv`; `--include-resnet` requires an environment with `torchvision`.)*
 
 ### 5. Run the Phase 13 Side-by-Side Race Demo
-Runs the fixed-seed scripted race sequence (`RACE_SEQUENCE`) in closed-loop PyBullet (`CtrlAviary` + `DSLPIDControl`). It needs the outputs of a full sweep: the fly gain from `logs/final_summary.json` and the trained checkpoint and threshold `logs/checkpoints/cnn_from_scratch_b100_s0.{pt,json}`. Without them it stops. `--smoke` runs the demo code with an untrained CNN and writes `*_smoke` files:
+Runs the fixed-seed scripted race sequence (`RACE_SEQUENCE`) in closed-loop PyBullet (`CtrlAviary` + `DSLPIDControl`). It needs the two trained racers: from a full sweep, or from `demo.prepare_race`, which makes them by the same procedures without touching the test set (fly gain by decisions_log 36; CNN budget 100 seed 0 with its 5% threshold). `--smoke` runs the demo code with an untrained CNN and writes `*_smoke` files:
 
 ```bash
-.venv/bin/python -m demo.race_demo          # after a full sweep
+.venv-gpu/bin/python -m demo.prepare_race --device cuda   # or .venv/bin/python (CPU, slower)
+.venv/bin/python -m demo.race_demo
 .venv/bin/python -m demo.race_demo --smoke  # code check only, not a result
 ```
 
