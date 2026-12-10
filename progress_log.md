@@ -612,3 +612,8 @@ Pavan: "go with B" (race demo first), then "take decisions using advisor and com
 - Left for Pavan: commits, reference check on Google Scholar (15.3), team roles (15.4), rehearsal (Phase 16).
 - Provenance: no file under `eval/ sim/ fly/ models/ configs/ connectome/` changed after the resumed sweep was launched (checked with `find -newer logs/jobs/sweep2_run.pid`); only docs, the report, the deck/Word builders and figures did. The sweep's recorded diff hash refers to the uncommitted tree at launch.
 - Final checks: 201 tests pass, ruff clean; deck passes the pptx validator and was checked page by page; Word report rendered and checked.
+
+### 2026-12-09 — Two-drone race view (Phase 13.2-13.5)
+- Found that the race clip showed one drone, not the planned two-drone scene; built `demo/race_view.py` (decision 49): both drones side by side, chase + drone camera, fly giant-fiber trace, CNN trigger score, hit-is-out scoring. Output `notebooks/figures/race_view.mp4` (H.264 via OpenH264, 1280×720, 38 s at half speed) and `race_view_still.png`.
+- Checked: outcome identical to the logged race (script asserts it); frames inspected; `tests/test_closed_loop.py` passes with the new `on_frame` hook.
+- Deck slide 17 and report Section 4 now use the race view; README and demo/README describe `python -m demo.race_view --play`.

@@ -211,6 +211,13 @@ From here on Pavan delegated the remaining decisions to Claude, with each one re
     - *Wording:* plan task 14.3 gives Pavan the final say on wording; the substance follows from the rules above.
     *Decided by:* Claude, by the pre-set rules; advisor-reviewed.
 
+49. **Two-drone race view built (Phase 13.2-13.5 completed, 2026-12-09).**
+    - *Gap found:* the Phase 13 clip showed one drone's camera for one object; the planned two-drone scene (task 13.2) had not been built and was missed in the 2026-12-01 review. Pavan asked for it ("yes please").
+    - *What:* `demo/race_view.py` flies the locked race (racers from `logs/demo/`, seeds 70001-70005; decision 42) and shows both drones side by side: chase camera, drone camera inset, the fly's giant-fiber voltage and spikes, the CNN's trigger score against its threshold, dodge / hit / out labels and the score. Video `notebooks/figures/race_view.mp4` (1280×720, half speed, 38 s); still `race_view_still.png`. `--play` runs it and plays it full screen.
+    - *Same race:* `ClosedLoopEnv.run_episode` gained an optional read-only `on_frame` hook (default off; closed-loop tests pass). The script stops if the outcome differs from the logged race; it reproduced it (fly 1/5, hit on object 2 after firing 170 ms before contact; CNN 5/5). Nothing was retuned.
+    - *Not "live" in the real-time sense:* the race is computed on the spot (~3-4 min) and then played; a real-time PyBullet window was not built.
+    *Decided by:* Pavan (build it); Claude (design).
+
 ## Still open from earlier planning (see `06_open_items.md`)
 
 - How to handle the differences between the abstract and the locked plan (motion front end, dodge direction, sweep sizes).

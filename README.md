@@ -205,6 +205,13 @@ Runs the fixed-seed scripted race sequence (`RACE_SEQUENCE`) in closed-loop PyBu
 .venv/bin/python -m demo.race_demo --smoke  # code check only, not a result
 ```
 
+**Two-drone race view (the demo to show):** both drones side by side on the same 5 objects, a chase camera and the drone's own camera for each, the fly's giant-fiber voltage and spikes under the fly drone and the CNN's trigger score under the CNN drone. It flies the locked race (racers from `logs/demo/`) and stops if the outcome ever differs from the logged one. Takes about 3-4 min, then plays full screen:
+
+```bash
+.venv/bin/python -m demo.race_view --play     # run the race and play it (writes notebooks/figures/race_view.mp4)
+.venv/bin/python -m demo.race_view --play-only  # just play the saved video
+```
+
 ---
 
 ## Declared Simplifications & Limitations

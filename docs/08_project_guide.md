@@ -23,7 +23,7 @@ Bio-Insp EL/
 ├── fly/                          lif.py, frontend.py, receptive_fields.py, circuit.py, calibrate.py, side_gain.py, heldout.py, shuffle*.py
 ├── models/                       window.py, cnn.py, resnet_temporal.py, train.py
 ├── eval/                         threshold.py, metrics.py, shifts.py, plots.py, run_sweep.py, closed_loop_eval.py, report_figures.py
-├── demo/                         pitch_figures.py, phase2_demo.py, prepare_race.py, race_demo.py
+├── demo/                         pitch_figures.py, phase2_demo.py, prepare_race.py, race_demo.py, race_view.py
 ├── report/                       build_final_deck.py (final slides), interpretation.md, build_report_docx.js
 ├── colab/                        train_b1000.py/.ipynb (budget 1000, not run)
 ├── tests/                        19 pytest files (197 tests)
@@ -94,7 +94,7 @@ Excludes `CLAUDE.md`, documents 01-07 in `docs/`, the abstract and the original 
 | `sim/` | Phase 5, 8, 9 | `env_check.py`, `stimuli.py`, `episodes.py`, `seeds.py`, `cache.py`, `closed_loop.py`, `dodge_profile.py` (measures the fixed sidestep, decisions_log 34) |
 | `models/` | Phase 10 | `window.py`, `cnn.py` (`SmallCNN`, `TorchWindowController`), `resnet_temporal.py` (`ResNet18Temporal`), `train.py` (`EpisodeWindowDataset`, `train_budget`) |
 | `eval/` | Phase 11–14 | `threshold.py`, `metrics.py`, `shifts.py`, `plots.py`, `run_sweep.py`, `closed_loop_eval.py` (dodge success, crash rate), `report_figures.py` (Phase 14 tables and figures) |
-| `demo/` | Phase 1, 7, 13 | `pitch_figures.py`, `phase2_demo.py`, `prepare_race.py` (racers without the test set), `race_demo.py` |
+| `demo/` | Phase 1, 7, 13 | `pitch_figures.py`, `phase2_demo.py`, `prepare_race.py` (racers without the test set), `race_demo.py`, `race_view.py` (two-drone race video, the demo to show) |
 | `report/` | Phase 15 | `build_final_deck.py` (final deck from the Phase I template and logs/), `interpretation.md`, `build_report_docx.js` (Word version of docs/13) |
 | `colab/` | Phase 14 | `train_b1000.py`, `train_b1000.ipynb`: budget-1000 CNN training on Colab (written, not run; decisions_log 46-47) |
 | `configs/` | Phase 1–8 | `prereg.yaml` (frozen at Gate G4), `lif_params.yaml`, `data_version.yaml` |

@@ -607,20 +607,24 @@ def build(logs: Path, out: Path, interpretation: Path) -> Path:
                 "fires, because the stable dodge is slow.",
             )
         )
-    race = FIG / "race_demo_frame.png"
+    race = FIG / "race_view_still.png"
     slides.append(
         result_slide(
             "Race Demo",
             race,
-            "Same 5 scripted objects, hit drone is out.\n\nCNN (100 episodes): 5/5.\nFly circuit: "
-            "out on the first loom: its left giant fiber fired 170 ms before contact and the drone "
-            "dodged the right way, 2 mm too late. The CNN fired 0.8-1.1 s ahead.\n\nVideo: "
-            "notebooks/figures/race_demo.mp4",
-            "The race was rendered once and nothing was retuned afterwards. The trace on the right is "
-            "the fly's giant fibers: membrane potential and spikes.",
-            fig_box=(0.3, 1.3, 8.6, 3.6),
+            "Two drones, same 5 scripted objects, hit drone is out. CNN (100 episodes): 5/5. "
+            "Fly circuit: out on the first loom: its left giant fiber fired 170 ms before contact "
+            "and the drone dodged the right way, 2 mm too late; the CNN fired 0.8-1.1 s ahead. "
+            "Video: notebooks/figures/race_view.mp4 (run: python -m demo.race_view --play).",
+            "Play the video here (Insert > Video, or run demo.race_view --play). Left: the fly-circuit "
+            "drone with its giant fibers' voltage and spikes; right: the CNN drone with its trigger "
+            "score. Same racers and seeds as the locked race; the run checks it reproduces the "
+            "logged outcome, so a live run matches the video.",
+            fig_box=(0.9, 1.15, 11.5, 4.65),
         )
     )
+    cap = [x for x in slides[-1].shapes if x.has_text_frame][-1]
+    cap.left, cap.top, cap.width, cap.height = Inches(0.6), Inches(5.85), Inches(12.1), Inches(1.0)
 
     # what it means (conclusion slide)
     set_text_keep_style(title_shape(conclusion), "What the Results Mean")

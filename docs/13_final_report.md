@@ -184,7 +184,10 @@ Figure: `notebooks/figures/closed_loop_results.png`.
 **Race demo** (5 scripted objects, rendered once, nothing retuned afterwards; decisions_log 42).
 CNN (100 episodes): 5/5. Fly circuit: out on the first object; its left giant fiber fired 170 ms
 before contact and the drone dodged the correct way, 2 mm too late. The CNN fired 0.8-1.1 s ahead.
-Video: `notebooks/figures/race_demo.mp4`.
+Both drones are shown side by side, with the fly's giant-fiber activity and the CNN's trigger
+score under each: `notebooks/figures/race_view.mp4` (`python -m demo.race_view --play`).
+
+Figure: `notebooks/figures/race_view_still.png`.
 
 ## 5. What the results mean
 

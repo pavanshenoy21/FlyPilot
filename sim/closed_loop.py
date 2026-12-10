@@ -10,6 +10,7 @@ Collision rule matches sim/episodes.py exactly:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -145,7 +146,9 @@ class StreamingFlyController:
         return self._triggered, self._threat_side
 
 
-def make_real_fly_controller(prereg_path: Path = Path("configs/prereg.yaml")) -> StreamingFlyController:
+def make_real_fly_controller(
+    prereg_path: Path = Path("configs/prereg.yaml"),
+) -> StreamingFlyController:
     import yaml
 
     cfg = yaml.safe_load(prereg_path.read_text())["fly"]["synthetic_calibration"]["per_side_gain"]
@@ -274,7 +277,15 @@ class ClosedLoopEnv:
         )
         self._radius = radius
 
-    def run_episode(self, plan: EpisodePlan, controller: Controller) -> ClosedLoopResult:
+    def run_episode(
+        self,
+        plan: EpisodePlan,
+        controller: Controller,
+        on_frame: Callable[..., None] | None = None,
+    ) -> ClosedLoopResult:
+        """Fly one episode. `on_frame` (used only by the race view, demo/race_view.py) is called at
+        every camera frame with the env, the time, the drone state, the object position, the
+        frame and the trigger state; it only reads, so the flight is the same with or without it."""
         self.env.reset(seed=0)
         self.body = None
         self._radius = None
@@ -325,6 +336,16 @@ class ClosedLoopEnv:
                 target_pos = DRONE_POS
 
             state = self.env._getDroneStateVector(0)
+            if on_frame is not None and step_idx % STEPS_PER_FRAME == 0:
+                on_frame(
+                    env=self,
+                    t=t,
+                    state=state,
+                    obj_pos=obj_pos,
+                    frame=frame,
+                    triggered=triggered,
+                    dodge_side=dodge_side,
+                )
             rpm, _, _ = self.ctrl.computeControlFromState(
                 control_timestep=1.0 / PHYSICS_HZ,
                 state=state,
